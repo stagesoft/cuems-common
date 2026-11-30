@@ -281,3 +281,18 @@ etc/apache2/sites-available/cuems-ui-ssl.conf etc/apache2/sites-available/
 # hooks the poweroff transition instead and therefore also covers
 # `systemctl poweroff`.
 
+# The boot and shutdown screen (splash/formitgo/). Files only: no script of this
+# package selects it, so an upgrade changes no box. The image recipe selects it,
+# and installs plymouth.
+usr/share/plymouth/themes/formitgo/arc-*.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/c1.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/c2.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/dot.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/floor.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/formitgo.plymouth usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/formitgo.script usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/l.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/r.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/sq.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/stagelab.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/word.png usr/share/plymouth/themes/formitgo/
