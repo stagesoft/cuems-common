@@ -5,8 +5,8 @@
 """The directories the services need, on a box that never had them.
 
 A box installed from zero has only what packages make: no directory left by hand
-on an older system, and no login user from one. All three faults below were seen
-on the first such install.
+on an older system, and no login user from one. The faults below were seen on the
+first such install.
 """
 
 import pathlib
@@ -82,13 +82,18 @@ def test_these_services_cannot_start_without_it(unit):
 
 # --- what no package may count on --------------------------------------------------
 
-def test_no_tmpfiles_rule_names_a_login_user():
-    for path in (REPO / 'etc/tmpfiles.d').glob('*.conf'):
+def shipped_tmpfiles_rules():
+    """The rules the PACKAGE installs: a file in the source that debian/install
+    does not name reaches no box (etc/tmpfiles.d/cuems-tmp.conf is one)."""
+    return [REPO / line.split()[0] for line in (REPO / 'debian/install').read_text().splitlines()
+            if line.startswith('etc/tmpfiles.d/')]
+
+
+def test_no_shipped_tmpfiles_rule_names_a_login_user():
+    rules = shipped_tmpfiles_rules()
+    assert rules
+    for path in rules:
         assert not [l for l in active(path) if 'stagelab' in l.split()], path.name
-
-
-def test_the_temporary_directory_belongs_to_the_services():
-    assert 'd /tmp/cuems 0775 cuems cuems - -' in active(REPO / 'etc/tmpfiles.d/cuems-tmp.conf')
 
 
 # --- /run/cuems -------------------------------------------------------------------
