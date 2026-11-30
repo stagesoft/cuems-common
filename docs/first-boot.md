@@ -46,8 +46,16 @@ identity.
    the `127.0.1.1` line and `127.0.0.1 controller.local`.
 6. Enables `cuems-gradient-motiond`.
 7. **Web certificate** and, with `cuems-power-bridge` installed, its SSH key.
-8. **Grows the root partition** to the whole disk.
-9. Writes `/var/lib/cuems/firstboot.json`, removes the seed and the arming file,
+8. **TPM identity.** Writes `/var/lib/cuems/tpm.json` for whoever records the
+   box to copy: `tpm_ek`, the sha256 of the RSA endorsement key's public key (DER
+   SubjectPublicKeyInfo), read from the maker's certificate and from the key the
+   TPM makes again, which must agree; with it, the certificate's issuer, serial
+   and sha256 and the TPM's maker and firmware. The same value is in the report
+   and the journal. **It never fails the first boot**: with no TPM, no readable
+   key or two that disagree, the report carries a warning and no `tpm_ek`.
+   (UNTESTED on a box.)
+9. **Grows the root partition** to the whole disk.
+10. Writes `/var/lib/cuems/firstboot.json`, removes the seed and the arming file,
    logs `done platform=… uuid=…` and **reboots**.
 
 The machine-id is made by systemd, from an empty `/etc/machine-id`.
@@ -87,6 +95,7 @@ This is the contract with whatever makes the image.
 |---|---|
 | `/var/lib/cuems/firstboot.armed` | created, last |
 | `/var/lib/cuems/firstboot.state`, `.json` | absent |
+| `/var/lib/cuems/tpm.json` | absent: it names one box's hardware |
 | `/etc/cuems/settings.xml` | the template of the installed cuems-utils, with the uuid `00000000-0000-0000-0000-000000000000` and the mac `REPLACE-WITH-NODE-MAC` |
 | `/etc/cuems/network_map.xml` | one node, in the shape below. **The file cuems-common ships does not match the released schema** and cannot be used |
 | `/etc/cuems/default_mappings.xml`, `/etc/avahi/services/cuems.service` | absent |

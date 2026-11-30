@@ -16,12 +16,15 @@ its own was changed, and it goes on to its normal boot); 1 failed (it stays
 armed, and the rescue service makes it reachable).
 """
 
+import hashlib
 import importlib.machinery
 import importlib.util
 import json
 import os
+import pathlib
 import re
 import sys
+import tempfile
 import time
 import uuid as uuid_module
 import xml.etree.ElementTree as ET
@@ -37,6 +40,18 @@ REPORT = 'var/lib/cuems/firstboot.json'
 # On the EFI partition, so that whoever writes the disk can put it there.
 SEED = 'boot/efi/cuems-seed.txt'
 IMAGE_RELEASE = 'etc/cuems/image-release'
+# The box's hardware identity, left for whoever records the box to copy.
+TPM_REPORT = 'var/lib/cuems/tpm.json'
+TPM_DEVICE = 'dev/tpmrm0'
+# Where the maker's certificate of the RSA endorsement key is.
+EK_CERTIFICATE_INDEX = '0x1c00002'
+TPM_SECONDS = '60'
+# What timeout(1) returns for a command it had to stop, or to kill.
+NO_ANSWER = (124, 137)
+# How long the TPM's device is waited for, at most.
+TPM_DEVICE_SECONDS = 15
+TPM_PROPERTIES = ('MANUFACTURER', 'VENDOR_STRING_1', 'REVISION', 'FIRMWARE_VERSION_1',
+                  'FIRMWARE_VERSION_2')
 
 SETTINGS = 'etc/cuems/settings.xml'
 NETWORK_MAP = 'etc/cuems/network_map.xml'
@@ -342,6 +357,123 @@ def grow_root(system):
     run_checked(system, ['resize2fs', device])
 
 
+# --- the TPM ----------------------------------------------------------------------
+
+class TPMSilent(Exception):
+    pass
+
+
+def tpm_command(system, argv):
+    """Its output, or None. A TPM that does not answer must not hold the boot:
+    after one command that had to be stopped, no other is tried."""
+    done = system.run(['timeout', '-k', '5', TPM_SECONDS, *argv])
+    if done.returncode in NO_ANSWER:
+        raise TPMSilent(f'it did not answer ({argv[0]})')
+    return (done.stdout or '') if done.returncode == 0 else None
+
+
+def key_hash(system, pem, der):
+    """sha256 of the public key as DER SubjectPublicKeyInfo, made by openssl."""
+    if tpm_command(system, ['openssl', 'pkey', '-pubin', '-in', str(pem),
+                            '-outform', 'DER', '-out', str(der)]) is None:
+        return None
+    return hashlib.sha256(der.read_bytes()).hexdigest()
+
+
+def certificate_key(system, work):
+    """(key hash, what the certificate says), from the maker's certificate."""
+    certificate = work / 'ek.crt.der'
+    if tpm_command(system, ['tpm2_nvread', EK_CERTIFICATE_INDEX, '-o', str(certificate)]) is None:
+        return None, None
+    read = ['openssl', 'x509', '-inform', 'DER', '-in', str(certificate), '-noout']
+    pubkey = tpm_command(system, [*read, '-pubkey'])
+    if not pubkey:
+        return None, None
+    pem = work / 'certificate.pem'
+    pem.write_text(pubkey)
+    said = dict(line.split('=', 1) for line in
+                (tpm_command(system, [*read, '-issuer', '-serial']) or '').splitlines()
+                if '=' in line)
+    return key_hash(system, pem, work / 'certificate.der'), {
+        'issuer': said.get('issuer', '').strip(), 'serial': said.get('serial', '').strip(),
+        'sha256': hashlib.sha256(certificate.read_bytes()).hexdigest()}
+
+
+def made_key(system, work):
+    """The same key made again by the TPM, from the standard template."""
+    context, pem = work / 'ek.ctx', work / 'made.pem'
+    silent = False
+    try:
+        if tpm_command(system, ['tpm2_createek', '-c', str(context), '-G', 'rsa',
+                                '-u', str(work / 'ek.pub')]) is None:
+            return None
+        if tpm_command(system, ['tpm2_readpublic', '-c', str(context), '-f', 'pem',
+                                '-o', str(pem)]) is None:
+            return None
+        return key_hash(system, pem, work / 'made.der')
+    except TPMSilent:
+        silent = True
+        raise
+    finally:
+        if not silent:
+            tpm_command(system, ['tpm2_flushcontext', '-t'])
+
+
+def tpm_properties(system):
+    found, name, raw, text = {}, None, '', ''
+    lines = (tpm_command(system, ['tpm2_getcap', 'properties-fixed']) or '').splitlines()
+    for line in [*lines, 'TPM2_PT_END:']:
+        if line.startswith('TPM2_PT_'):
+            if name in TPM_PROPERTIES:
+                found[name.lower()] = f'{raw} ({text})' if text else raw
+            name, raw, text = line.split(':')[0][len('TPM2_PT_'):], '', ''
+            continue
+        key, _, value = line.strip().partition(':')
+        if key == 'raw':
+            raw = value.strip()
+        elif key == 'value':
+            text = value.strip()
+    return found
+
+
+def read_tpm(system, wait):
+    """What identifies the box's hardware, or Failed with why not."""
+    # Its driver may still be loading.
+    deadline = time.monotonic() + min(wait, TPM_DEVICE_SECONDS)
+    while not system.path(TPM_DEVICE).exists() and time.monotonic() < deadline:
+        time.sleep(1)
+    if not system.path(TPM_DEVICE).exists():
+        raise Failed(f'there is no /{TPM_DEVICE}: is the TPM enabled in the BIOS?')
+    with tempfile.TemporaryDirectory(prefix='cuems-tpm-') as folder:
+        work = pathlib.Path(folder)
+        from_certificate, certificate = certificate_key(system, work)
+        made = made_key(system, work)
+        if from_certificate and made and from_certificate != made:
+            raise Failed('the certificate and the TPM disagree on the endorsement key')
+        if not (from_certificate or made):
+            raise Failed('the endorsement key cannot be read')
+        found = {'tpm_ek': from_certificate or made,
+                 'read_from': [name for name, value in (('certificate', from_certificate),
+                                                        ('createek', made)) if value],
+                 'tpm': tpm_properties(system)}
+    if certificate:
+        found['ek_certificate'] = certificate
+    return found
+
+
+def record_tpm(system, report, wait=0):
+    """Never fails the first boot: the identity can still be read later."""
+    try:
+        system.path(TPM_REPORT).unlink(missing_ok=True)
+        found = read_tpm(system, wait)
+        write_json(system, TPM_REPORT, found)
+    except Exception as e:  # whatever goes wrong here, the box still boots
+        report['warnings'].append(f'the TPM identity was not recorded: {e}')
+        return
+    report['tpm_ek'] = found['tpm_ek']
+    say(f'tpm_ek {found["tpm_ek"]} (in /{TPM_REPORT})')
+
+
 # --- the run ----------------------------------------------------------------------
 
 def first_boot(system, platform, profile_dir, mint=lambda: str(uuid_module.uuid4()), wait=60):
@@ -386,6 +518,9 @@ def first_boot(system, platform, profile_dir, mint=lambda: str(uuid_module.uuid4
 
         step = 'keys and certificate'
         make_keys(system, mac)
+
+        step = 'TPM identity'
+        record_tpm(system, report, wait)
 
         step = 'grow the root partition'
         grow_root(system)

@@ -9,6 +9,7 @@ minimal boot target, the rescue DHCP, the root growth or the keys work on a box:
 that is AC5 to AC10, on a rig.
 """
 
+import hashlib
 import importlib.machinery
 import importlib.util
 import json
@@ -107,13 +108,48 @@ class BornBox(FakeBox):
         self.bridge_installed = True
         self.root_fstype = 'ext4'
         self.growpart = (0, 'CHANGED: partition=2')
+        # The TPM: the key its certificate carries and the one it makes again.
+        self.write('dev/tpmrm0', '')
+        self.ek_in_certificate = b'the endorsement key'
+        self.ek_made = b'the endorsement key'
+        self.tpm_flushed = False
 
     def run(self, argv):
         self.calls.append(argv)
+        if os.path.basename(argv[0]) == 'timeout':
+            argv = argv[4:] if argv[1] == '-k' else argv[2:]
+            self.calls[-1] = argv
         out, code = '', 0
         name = os.path.basename(argv[0])
+
+        def option(flag):
+            return pathlib.Path(argv[argv.index(flag) + 1])
         if name in self.fail:
             code = 1
+        elif name == 'tpm2_nvread':
+            if self.ek_in_certificate is None:
+                code = 1
+            else:
+                option('-o').write_bytes(b'cert:' + self.ek_in_certificate)
+        elif name == 'openssl' and argv[1] == 'x509' and '-pubkey' in argv:
+            out = option('-in').read_bytes()[5:].decode()
+        elif name == 'openssl' and argv[1] == 'x509':
+            out = 'issuer=CN = Example TPM CA\nserial=0A1B\n'
+        elif name == 'openssl' and argv[1] == 'pkey':
+            option('-out').write_bytes(b'der:' + option('-in').read_bytes())
+        elif name == 'tpm2_createek':
+            if self.ek_made is None:
+                code = 1
+            else:
+                option('-c').write_text('context')
+        elif name == 'tpm2_readpublic':
+            option('-o').write_bytes(self.ek_made)
+        elif name == 'tpm2_flushcontext':
+            self.tpm_flushed = True
+        elif name == 'tpm2_getcap':
+            out = ('TPM2_PT_MANUFACTURER:\n  raw: 0x494E5443\n  value: "INTC"\n'
+                   'TPM2_PT_LEVEL:\n  raw: 0\n'
+                   'TPM2_PT_FIRMWARE_VERSION_1:\n  raw: 0x2580001\n')
         elif name == 'ssh-keygen' and '-A' in argv:
             self.write('etc/ssh/ssh_host_ed25519_key', 'host key\n')
         elif name == 'ssh-keygen':
@@ -544,3 +580,114 @@ def test_ifupdown_configures_nothing_on_an_armed_box(service):
 def test_the_rescue_cannot_be_started_on_a_box_in_service():
     assert 'ConditionPathExists=/var/lib/cuems/firstboot.armed' in unit(
         'cuems-firstboot-rescue.service').splitlines()
+
+
+# --- the TPM identity ---------------------------------------------------------
+
+EK = hashlib.sha256(b'der:the endorsement key').hexdigest()
+
+
+def tpm_file(box):
+    return json.loads(box.read('var/lib/cuems/tpm.json'))
+
+
+def test_the_first_boot_leaves_the_tpm_identity_to_be_copied(born, capsys):
+    assert born.boot() == fb.DONE
+    found = tpm_file(born)
+    assert found['tpm_ek'] == EK and born.report()['tpm_ek'] == EK
+    assert found['read_from'] == ['certificate', 'createek']
+    assert found['ek_certificate'] == {
+        'issuer': 'CN = Example TPM CA', 'serial': '0A1B',
+        'sha256': hashlib.sha256(b'cert:the endorsement key').hexdigest()}
+    assert found['tpm'] == {'manufacturer': '0x494E5443 ("INTC")',
+                            'firmware_version_1': '0x2580001'}
+    assert f'tpm_ek {EK}' in capsys.readouterr().out
+    assert born.tpm_flushed
+
+
+@pytest.mark.parametrize('changes, read_from', [
+    ({'ek_in_certificate': None}, ['createek']), ({'ek_made': None}, ['certificate'])])
+def test_one_way_of_reading_the_key_is_enough(born, changes, read_from):
+    for name, value in changes.items():
+        setattr(born, name, value)
+    assert born.boot() == fb.DONE
+    assert tpm_file(born)['tpm_ek'] == EK and tpm_file(born)['read_from'] == read_from
+
+
+def warned(box):
+    return [w for w in box.report()['warnings'] if 'TPM' in w]
+
+
+def test_two_readings_that_disagree_give_no_identity(born):
+    born.ek_made = b'another key'
+    assert born.boot() == fb.DONE
+    assert not born.system().path('var/lib/cuems/tpm.json').exists()
+    assert 'tpm_ek' not in born.report() and 'disagree' in warned(born)[0]
+
+
+@pytest.mark.parametrize('break_it', [
+    lambda box: (box.root / 'dev/tpmrm0').unlink(),
+    lambda box: (setattr(box, 'ek_in_certificate', None), setattr(box, 'ek_made', None)),
+])
+def test_a_box_whose_tpm_cannot_be_read_still_boots(born, break_it):
+    break_it(born)
+    assert born.boot() == fb.DONE
+    assert warned(born) and 'tpm_ek' not in born.report()
+    assert not born.system().path('var/lib/cuems/firstboot.armed').exists()
+
+
+def test_nothing_the_tpm_tools_do_can_fail_the_first_boot(born):
+    real = born.run
+
+    def broken(argv):
+        if any('tpm2_' in a for a in argv):
+            raise FileNotFoundError('tpm2_nvread')
+        return real(argv)
+    born.run = broken
+    assert born.boot() == fb.DONE
+    assert warned(born)
+
+
+def test_every_tpm_command_has_a_time_limit(born):
+    seen = []
+    real = born.run
+    born.run = lambda argv: (seen.append(list(argv)), real(argv))[1]
+    born.boot()
+    tpm = [a for a in seen if any(x.startswith('tpm2_') for x in a)]
+    assert tpm and all(a[0] == 'timeout' for a in tpm)
+
+
+def test_a_tpm_command_that_ignores_the_limit_is_killed(born):
+    seen = []
+    real = born.run
+    born.run = lambda argv: (seen.append(list(argv)), real(argv))[1]
+    born.boot()
+    assert all(a[1:3] == ['-k', '5'] for a in seen if a[0] == 'timeout')
+
+
+@pytest.mark.parametrize('code', [124, 137])
+def test_after_one_command_that_did_not_answer_no_other_is_tried(born, code):
+    asked = []
+    real = born.run
+
+    def silent(argv):
+        if any(a.startswith('tpm2_') for a in argv):
+            asked.append(argv)
+            return subprocess.CompletedProcess(argv, code, '', '')
+        return real(argv)
+    born.run = silent
+    assert born.boot() == fb.DONE
+    assert len(asked) == 1 and 'did not answer' in warned(born)[0]
+
+
+def test_a_tpm_that_appears_late_is_waited_for(born, monkeypatch):
+    device = born.root / 'dev/tpmrm0'
+    device.unlink()
+    naps = []
+
+    def nap(seconds):
+        naps.append(seconds)
+        device.write_text('')
+    monkeypatch.setattr(fb.time, 'sleep', nap)
+    assert fb.first_boot(born.system(), cp, PROFILES, mint=lambda: MINTED, wait=5) == fb.DONE
+    assert naps and tpm_file(born)['tpm_ek'] == EK
