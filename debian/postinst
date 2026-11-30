@@ -368,6 +368,17 @@ if [ ! -e "$ADMIN_MARKER" ]; then
     touch "$ADMIN_MARKER"
 fi
 
+# The project library. The engines, the editor and the MIDI connector cannot
+# start without it (ReadWritePaths), and a box installed from zero has none: no
+# package made it, older boxes had it by hand. Made only when nothing is there,
+# so an upgrade never touches a library in use, its owner or a link to another
+# disk. cuems-utils makes the folders inside. The user exists: the preinst made it.
+# BEGIN cuems library
+if [ ! -e /opt/cuems_library ] && [ ! -L /opt/cuems_library ]; then
+    install -d -m 0755 -o cuems -g cuems /opt/cuems_library
+fi
+# END cuems library
+
 # Generate SSL certificates for Apache2 if they don't exist (the first boot of a
 # box written from the base image uses the same helper). A failure here must not
 # leave the package half configured.
