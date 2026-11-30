@@ -113,6 +113,11 @@ every profile says `accepted=false` until the image tests pass on it.
 | GPU pin | off | on |
 | Video connectors | 3 | 4 |
 
+**N97 port labels.** The port CUEMS calls `ethernet0` is the one the Debian
+installer calls `enp2s0` and the case labels **LAN2**. CUEMS counts it as the
+first port by convention, so the label and the name do not match (seen with the
+Debian 12.15 installer on the N97 box read, 2026-11-30).
+
 **N100:** compatibility only; the base image is not built for it and does not
 have to pass on it. No box has been read. Its profile has no port rule and no
 analog codec, so `apply` refuses it. **i3-1215U** and **Core Ultra 5 125U** are data
