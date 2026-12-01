@@ -1,3 +1,15 @@
+cuems-common (1.3.0-27) bookworm; urgency=medium
+
+  * Project exports are created, served and cleaned (1amfwm7kana): the folder
+    /var/lib/cuems/exports (cuems:cuems 0755) with a tmpfiles rule that removes
+    a zip older than one day, served as /exports/ by the apache snippet
+    cuems-exports, which the postinst enables. Neither file is a conffile.
+    Removing the package disables the snippet and reloads apache.
+  * Needed by the project export and import of cuems-editor 0.1.0rc1-9
+    (1amfwm7kana, 1amfwm7kcjp): install the two together.
+
+ -- Ion Reguera <ion@stagelab.coop>  Mon, 30 Nov 2026 20:54:09 +0100
+
 cuems-common (1.3.0-26) bookworm; urgency=medium
 
   * cuems-display-setup preserves the keys it does not own: it rewrites
