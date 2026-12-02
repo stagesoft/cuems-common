@@ -60,7 +60,7 @@ AP on `wifi0` for operator laptop access. Nodes (running only
 
 | Field      | Value                                                                     |
 |------------|---------------------------------------------------------------------------|
-| SSID       | `Formitgo` (or `Formitgo_<cluster_name>`, or `ssid=` from `/etc/cuems/cluster.conf`) |
+| SSID       | `FormitGo` (or `FormitGo-<cluster_name>`, or `ssid=` from `/etc/cuems/cluster.conf`) |
 | WPA2 PSK   | `cuems-wifi-default`                                                      |
 | Channel    | 2.4 GHz, channel 1                                                        |
 
@@ -104,10 +104,10 @@ deployment. Recommended hardening pass per node:
    up on next render.)
 
 4. **Optionally rename the SSID per deployment.**
-   The SSID is public, so it carries the commercial name Formitgo, never
+   The SSID is public, so it carries the commercial name FormitGo, never
    the internal "cuems". In `/etc/cuems/cluster.conf`, `ssid=<free text>`
-   (spaces allowed, 1-32 bytes, e.g. `ssid=Formitgo deposit`) sets it
-   exactly; otherwise `cluster_name=<x>` gives `Formitgo_<x>`. Then
+   (spaces allowed, 1-32 bytes, e.g. `ssid=FormitGo deposit`) sets it
+   exactly; otherwise `cluster_name=<x>` gives `FormitGo-<x>`. Then
    restart `hostapd.service`.
 
 5. **Enable the WiFi-fence nftables ruleset** (see
