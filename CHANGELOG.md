@@ -18,8 +18,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### USB audio interfaces output level (1.3.0-30, 1amfwm7md59)
 
 - **New: `cuems-usb-audio-level`**, started by `90-cuems-usb-audio-level.rules` (udev) in a transient unit after `alsa-restore` whenever a USB sound card appears, at boot or on a re-plug. It sets every playback volume control of the card to 80% on alsamixer's scale (`amixer -M`) and stores it with `alsactl store`, then checks again once the system has started. UMC204HD: raw 121 = −6 dB; CSCTEK HID dongle: about −13.1 dB; a card with no volume control (Alesis iO|2) is left alone. Log: `journalctl -u 'cuems-usb-audio-level-*'`.
+- `cuems-usb-audio-level` also turns the card's playback switches on (unmute) at every boot and re-plug (1.3.0-31); capture switches are not touched. An output muted on purpose needs its card in `skip_cards`.
 - **New conffile `/etc/cuems/usb-audio-level.conf`:** `enabled`, `level_percent` (0..100, alsamixer's scale), `skip_cards` (card ids left alone).
-- `jack-alsa-bridges`: the fallback used only when the dongle has no stored state is `amixer -M ... 80%` (it was linear 95%, −10.8 dB).
+- `jack-alsa-bridges` no longer sets the dongle's volume (1.3.0-31). In 1.3.0-30 its fallback was `amixer -M ... 80%` (linear 95%, −10.8 dB, before), and since its `alsactl restore` ran as `cuems` and always failed, it forced that level on every start of the bridge, over the stored level and `usb-audio-level.conf`.
 - **Depends:** `alsa-utils`.
 - **Upgrade:** installing sets nothing; the level changes at the next boot or re-plug (a UMC204HD at 0 dB becomes 6 dB quieter, the CSCTEK dongle 2.3 dB quieter). A USB mixer used as interface (MR18, XR18) was never read: check `amixer -c <id> scontents` first and use `skip_cards` if needed. The site copies on granadella (remove) and lleida-diposit (keep, it also starts JACK) are named in `debian/changelog`.
 - Plan: `cuems-RELATIONS/Plans/2026-12-01-umc204hd-output-level-at-install.md`.

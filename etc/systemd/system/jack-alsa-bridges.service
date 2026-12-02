@@ -28,9 +28,10 @@ LimitMEMLOCK=infinity
 # this with an empty ExecCondition= and sets its own.
 ExecCondition=/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do test -e /proc/asound/HID && exit 0; sleep 0.5; done; exit 1'
 ExecStartPre=/bin/bash -c 'for i in $(seq 1 60); do jack_lsp > /dev/null 2>&1 && exit 0; sleep 0.5; done; exit 1'
-# Fallback level when no stored state exists: the fleet standard, 80% on
-# alsamixer's scale (-M), as cuems-usb-audio-level sets it (was linear 95%).
-ExecStartPre=/bin/bash -c '/usr/sbin/alsactl -E HOME=/run/alsa restore HID 2>/dev/null || amixer -M -c HID set PCM 80%% unmute 2>/dev/null || true'
+# The bridge does not touch the card's volume: alsa-restore (stored state, at
+# boot) and cuems-usb-audio-level (/etc/cuems/usb-audio-level.conf, whenever the
+# card appears) own it, both as root. A restore here ran as cuems, always failed
+# (no access to the asound.state lock) and forced a fixed level on every start.
 ExecStart=/usr/bin/zita-j2a -j usb_audio -d hw:HID,0 -r 48000 -p 512 -n 3
 ExecStartPost=/bin/bash -c 'for i in $(seq 1 20); do jack_lsp 2>/dev/null | grep -q "usb_audio:playback_1" && break; sleep 0.5; done; jack_connect 0_mixer:output_7 usb_audio:playback_1 2>/dev/null; jack_connect 0_mixer:output_8 usb_audio:playback_2 2>/dev/null'
 
