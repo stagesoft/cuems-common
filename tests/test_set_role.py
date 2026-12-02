@@ -304,9 +304,9 @@ def test_only_the_addresses_the_jump_allows_are_accepted(box, address):
     assert box.snapshot() == before and box.calls == []
 
 
-def test_the_accepted_addresses_are_the_ones_the_ssh_jump_ships():
-    config = (REPO / 'etc/ssh/sshd_config.d/50-cuems.conf').read_text()
-    assert sorted(re.findall(r'(169\.254\.0\.\d+):22', config)) == sorted(sr.NODE_ADDRESSES)
+# The jump (50-cuems.conf) no longer lists the node addresses: a node's link-local
+# address can be any 169.254.x.y, so sshd restricts the forward to local ones only
+# (tests/test_make_tls_cert.py checks that file).
 
 
 @pytest.mark.parametrize('controller', [NODE_ADDR, '10.1.2.3', 'controller.local', '169.254.0.999'])
