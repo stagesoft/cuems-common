@@ -88,7 +88,7 @@ if [ -d /usr/lib/cuems/bin ]; then
     # Scripts without standard extensions
     for f in cuems-extract-video-latency cuems-log-collector-url cuems-write-rtpmidid-config cuems-write-hostapd-config cuems-arm-wol cuems-gpu-pin \
              cuems-ap-path cuems-bond0-dhclient cuems-net-guard cuems-dhcp-probe \
-             cuems-firstboot cuems-firstboot-rescue cuems-make-tls-cert; do
+             cuems-firstboot cuems-firstboot-rescue cuems-make-tls-cert cuems-usb-audio-level; do
         [ -f "/usr/lib/cuems/bin/$f" ] && chmod +x "/usr/lib/cuems/bin/$f"
     done
 

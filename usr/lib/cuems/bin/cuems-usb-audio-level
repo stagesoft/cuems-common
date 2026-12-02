@@ -1,0 +1,183 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Stagelab Coop SCCL
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileContributor: Ion Reguera <ion@stagelab.coop>
+#
+# cuems-usb-audio-level <card id> — a USB audio interface just appeared, at boot
+# or on a re-plug: put every playback volume control it has at the fleet
+# standard and store it.
+#
+# THE STANDARD is 80% ON ALSAMIXER'S SCALE, set with `amixer -M`, which uses the
+# same mapping as alsamixer (alsa-utils volume_mapping.c): for a control whose
+# range is wider than 24 dB, 80% is about 5.8 dB below the control's own
+# maximum; for a narrower one it is linear in dB. What that gives per device:
+#   Behringer UMC204HD (U192k, 0..127, 0 dB max): raw 121 = -6 dB.
+#   CSCTEK USB Audio and HID (HID, PCM -64..-8 dB): about -13 dB.
+#   Alesis iO|2: no volume control at all (hardware knob): nothing is set.
+# Never use `amixer ... 80%` WITHOUT -M: that percent is linear in raw steps
+# (80% on the UMC204HD = raw 102 = -25 dB). cuems-fleet docs/behringer-umc204hd.md.
+#
+# WHY. A USB interface powers up at its own default (the UMC204HD at 0 dB), and
+# alsa-restore replays whatever was last stored at every boot, so one stored
+# live change, or a box nobody ever set, keeps that level for good. This sets
+# the level at EVERY appearance of the card: an operator may still move it live,
+# and it comes back at the next boot or re-plug. Installing or upgrading the
+# package sets nothing: the udev rule 90-cuems-usb-audio-level.rules starts this
+# script, through systemd-run, only when a USB sound card is added.
+#
+# WHAT IS SET: every simple mixer control of the card with a playback volume
+# (amixer capability pvolume), each to level_percent. Capture levels and mute
+# switches are left as they are. Where a device has two playback stages in
+# series (the UMC204HD's channels and its USB master), each stage gets
+# level_percent; whether the UMC204HD firmware stacks them is not measured yet
+# (cuems-fleet docs/behringer-umc204hd.md section 6.1).
+#
+# CONFIG: /etc/cuems/usb-audio-level.conf, shell syntax, sourced (as cuems-gpu-pin
+# sources gpu-pin.conf): enabled=true|false, level_percent=<integer 0..100>,
+# skip_cards="<card id> ..." (left alone). Without the file the defaults below
+# apply: the standard, on.
+#
+# ORDER AGAINST alsa-restore, which replays asound.state on the same card:
+#   - the udev rule 90-alsa-restore.rules runs `alsactl restore <card>` on the
+#     card's controlC add: `udevadm settle` below waits until that RUN finished;
+#   - alsa-restore.service runs `alsactl restore` once at boot: the unit that
+#     runs this script is ordered After= it, and once startup is over the levels
+#     are read again and set again if something replayed an old value.
+#
+# EXIT: 0 = set and stored, nothing to set (no playback volume control), card
+# skipped, or disabled; 1 = bad argument or config, the card never came, a
+# write or the store failed. Output goes to the journal of the transient unit
+# cuems-usb-audio-level-<udev seqnum>:
+#   journalctl -u 'cuems-usb-audio-level-*'
+#
+# Manual run (root): /usr/lib/cuems/bin/cuems-usb-audio-level <card id>
+#   (card ids: the names in brackets in /proc/asound/cards, e.g. U192k, HID)
+
+set -u
+export LC_ALL=C
+
+CONF="${CUEMS_USB_AUDIO_LEVEL_CONF:-/etc/cuems/usb-audio-level.conf}"
+LOCK=/run/cuems-usb-audio-level.lock
+
+log() { echo "$*"; }
+
+CARD="${1:-}"
+case "$CARD" in
+    ''|*[!A-Za-z0-9_]*) log "usage: $0 <ALSA card id>, got '$CARD'"; exit 1 ;;
+esac
+
+read_conf() {
+    enabled=true
+    level_percent=80
+    skip_cards=""
+    # shellcheck source=/dev/null
+    [ -r "$CONF" ] && . "$CONF"
+}
+
+# Exits 0 when disabled or the card is skipped, 1 when level_percent is not valid.
+gate() {
+    case "$enabled" in
+        true|yes|1|on) ;;
+        *) log "disabled (enabled=$enabled in $CONF): $CARD left as it is"
+           exit 0 ;;
+    esac
+    case "$level_percent" in
+        [0-9]|[1-9][0-9]|100) ;;
+        *) log "level_percent=$level_percent in $CONF is not an integer from 0 to 100: nothing set"
+           exit 1 ;;
+    esac
+    for s in $skip_cards; do
+        if [ "$s" = "$CARD" ]; then
+            log "$CARD is in skip_cards in $CONF: left as it is"
+            exit 0
+        fi
+    done
+}
+
+card_present() { grep -Eq "\[$CARD +\]" /proc/asound/cards; }
+
+# One simple control per line, in amixer's own form: 'Name',index
+pcontrols() {
+    amixer -c "$CARD" scontents 2>/dev/null | awk '
+        /^Simple mixer control / { name = substr($0, 22); next }
+        /^  Capabilities:/ && / pvolume/ { print name }'
+}
+
+# The raw playback values of every control, for the check after startup.
+snapshot() {
+    local c
+    for c in "${ctls[@]}"; do
+        printf '%s=' "$c"
+        amixer -c "$CARD" sget "$c" 2>/dev/null | grep -o 'Playback [0-9]*' | tr '\n' ' '
+        printf '; '
+    done
+}
+
+set_all() {  # sets every control, logs each; returns 1 if one failed
+    local c ok=0
+    for c in "${ctls[@]}"; do
+        if amixer -M -c "$CARD" sset "$c" "${level_percent}%" >/dev/null 2>&1; then
+            log "$c = ${level_percent}% ($(amixer -c "$CARD" sget "$c" 2>/dev/null \
+                | grep -o 'Playback [0-9]* \[[0-9]*%\] \[[^]]*dB\]' | head -1))"
+        else
+            log "$c: FAILED to set"
+            ok=1
+        fi
+    done
+    return "$ok"
+}
+
+# Two appearances close together (a re-plug during boot) run one after the other.
+exec 9>"$LOCK"
+flock 9
+
+read_conf
+gate
+log "USB card $CARD appeared: playback volume to ${level_percent}% (alsamixer scale)"
+
+for _ in $(seq 1 40); do card_present && break; sleep 0.5; done
+card_present || { log "card $CARD not in /proc/asound/cards: nothing set"; exit 1; }
+
+# The card's own alsactl restore (90-alsa-restore.rules) runs from the same burst
+# of udev events: let the queue drain, then wait for any alsactl still running.
+udevadm settle --timeout=30 || log "udevadm settle: queue not empty after 30 s, going on"
+for _ in $(seq 1 20); do pgrep -x alsactl >/dev/null || break; sleep 0.5; done
+
+# Controls can show up a moment after the card; a device with none (a hardware
+# knob only) is normal.
+ctls=()
+for _ in $(seq 1 10); do
+    mapfile -t ctls < <(pcontrols)
+    [ "${#ctls[@]}" -gt 0 ] && break
+    sleep 1
+done
+if [ "${#ctls[@]}" -eq 0 ]; then
+    log "$CARD has no playback volume control (level set on the device itself): nothing to set"
+    exit 0
+fi
+
+rc=0
+set_all || rc=1
+if alsactl store "$CARD"; then log "stored"; else log "alsactl store FAILED"; rc=1; fi
+want=$(snapshot)
+
+# At boot, alsa-restore.service may still replay the old state after us. Once
+# startup is over (or 150 s), read the config again (an enabled=false written
+# meanwhile is obeyed) and the levels; set them again once if they differ.
+timeout 150 systemctl is-system-running --wait >/dev/null 2>&1
+card_present || { log "after startup: $CARD is gone, nothing to check"; exit "$rc"; }
+read_conf
+gate
+now=$(snapshot)
+if [ "$now" = "$want" ]; then
+    log "after startup: unchanged ($now)"
+else
+    log "after startup: found $now, setting ${level_percent}% again"
+    if set_all && alsactl store "$CARD"; then
+        log "set again and stored"
+    else
+        log "setting again FAILED"
+        rc=1
+    fi
+fi
+exit "$rc"

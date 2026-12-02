@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Stagelab Coop SCCL
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileContributor: Ion Reguera <ion@stagelab.coop>
+#
+# A USB sound card appeared, at boot or on a re-plug: set its playback volume
+# controls to the fleet standard (/etc/cuems/usb-audio-level.conf, 80% on
+# alsamixer's scale) and store it. On-board and HDMI cards (not on USB) are not
+# matched. The card id goes to the script as its argument.
+# udev kills a long RUN program, so the work runs in a transient unit: one name
+# per event (the udev seqnum), collected even after a failure so a later event is
+# never refused, and ordered after alsa-restore, which replays asound.state.
+# Log: journalctl -u 'cuems-usb-audio-level-*'
+ACTION=="add", SUBSYSTEM=="sound", KERNEL=="card[0-9]*", SUBSYSTEMS=="usb", RUN+="/usr/bin/systemd-run --no-block --collect --unit=cuems-usb-audio-level-$env{SEQNUM} -p After=alsa-restore.service -p After=alsa-state.service /usr/lib/cuems/bin/cuems-usb-audio-level $attr{id}"

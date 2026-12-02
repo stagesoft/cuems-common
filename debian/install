@@ -31,6 +31,11 @@ usr/lib/cuems/bin/cuems-extract-video-latency usr/lib/cuems/bin/
 usr/lib/cuems/bin/cuems-write-rtpmidid-config usr/lib/cuems/bin/
 usr/lib/cuems/bin/cuems-write-hostapd-config usr/lib/cuems/bin/
 usr/lib/cuems/bin/cuems-gpu-pin usr/lib/cuems/bin/
+# USB audio interfaces output level (plan cuems-RELATIONS 2026-12-01-umc204hd-
+# output-level-at-install): started by the udev rule below on every appearance
+# of a USB sound card.
+usr/lib/cuems/bin/cuems-usb-audio-level usr/lib/cuems/bin/
+lib/udev/rules.d/90-cuems-usb-audio-level.rules lib/udev/rules.d/
 usr/lib/cuems/bin/cuems-generate-display-conf usr/lib/cuems/bin/
 # Operator tool that authors /etc/cuems/display.conf. Never shipped before
 # (copied by hand where it was used): the package now owns the path, so dpkg
@@ -265,6 +270,12 @@ etc/cuems/cluster-poweroff.conf etc/cuems/
 # enabled=false so a fleet-wide upgrade never starts pinning clocks - and +8 C -
 # on an AMD box nobody has thermally soaked.
 etc/cuems/gpu-pin.conf etc/cuems/
+
+# USB audio interfaces output level. Shell syntax (sourced by
+# cuems-usb-audio-level); ships enabled=true, level_percent=80 (alsamixer's
+# scale): the fleet standard reaches every box at its next boot or re-plug (D3).
+# A conffile: a box's own value survives upgrades.
+etc/cuems/usb-audio-level.conf etc/cuems/
 
 # Multi-cluster identity example (not installed to /etc/cuems/ by default;
 # operator copies it manually when multi-cluster deployment is needed).
