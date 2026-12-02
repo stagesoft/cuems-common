@@ -38,7 +38,8 @@ Depends: ${misc:Depends},
          edid-decode,
          cpufrequtils,
          ddcutil,
-         zita-ajbridge
+         zita-ajbridge,
+         alsa-utils
 # The first boot of a box written from the base image grows the root partition
 # with these (growpart; sgdisk for GPT). Recommends and not Depends: a box in
 # service never needs them, and an upgrade by dpkg on a venue box without
