@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Stagelab Coop SCCL
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileContributor: Ion Reguera <ion@stagelab.coop>
+[Plymouth Theme]
+Name=FormitGo
+Description=FormitGo by Stagelab: the boot and shutdown screen
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/formitgo
+ScriptFile=/usr/share/plymouth/themes/formitgo/formitgo.script

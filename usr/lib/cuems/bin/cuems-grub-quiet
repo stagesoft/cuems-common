@@ -1,0 +1,36 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Stagelab Coop SCCL
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileContributor: Ion Reguera <ion@stagelab.coop>
+#
+# cuems-grub-quiet [grub.cfg]
+#
+# Takes the two lines GRUB prints just before it starts the kernel ("Loading Linux ..."
+# and "Loading initial ramdisk ...") out of grub.cfg, so that a box with the boot screen
+# shows its picture, and then the splash, and no text in between. Debian's 10_linux
+# writes them unconditionally (its quiet_boot is a constant 0), so this runs after every
+# update-grub: the package's postinst, the kernel hooks, cuems-platform and an apt hook
+# (a GRUB upgrade runs update-grub in its own postinst, which nothing else sees).
+#
+# The lines are found by their place, not their words: an `echo` right before a `linux` or
+# `initrd` line. update-grub run in another language writes them translated. The recovery
+# entry's own message (it names "recovery") stays.
+#
+# It acts only where the boot screen is on: the grub.cfg carries the block of
+# 09_cuems_esc_menu, which is written only when "splash" is on the kernel line. It never
+# fails: the lines are cosmetic.
+CFG=${1:-/boot/grub/grub.cfg}
+[ -f "$CFG" ] && [ -w "$CFG" ] || exit 0
+grep -q 'BEGIN /etc/grub.d/09_cuems_esc_menu' "$CFG" || exit 0
+tmp=$(mktemp "${CFG}.XXXXXX") || exit 0
+awk '
+    held != "" {
+        if ($0 ~ /^[ \t]*(linux|initrd)([ \t]|$)/) { held = ""; print; next }
+        print held; held = ""
+    }
+    /^[ \t]*echo[ \t]+/ && tolower($0) !~ /recovery/ { held = $0; next }
+    { print }
+    END { if (held != "") print held }
+' "$CFG" > "$tmp" && cat "$tmp" > "$CFG"
+rm -f "$tmp"
+exit 0

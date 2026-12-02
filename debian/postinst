@@ -87,7 +87,8 @@ if [ -d /usr/lib/cuems/bin ]; then
     chmod +x /usr/lib/cuems/bin/*.py 2>/dev/null || true
     # Scripts without standard extensions
     for f in cuems-extract-video-latency cuems-log-collector-url cuems-write-rtpmidid-config cuems-write-hostapd-config cuems-arm-wol cuems-gpu-pin \
-             cuems-ap-path cuems-bond0-dhclient cuems-net-guard cuems-dhcp-probe; do
+             cuems-ap-path cuems-bond0-dhclient cuems-net-guard cuems-dhcp-probe \
+             cuems-firstboot cuems-firstboot-rescue cuems-make-tls-cert; do
         [ -f "/usr/lib/cuems/bin/$f" ] && chmod +x "/usr/lib/cuems/bin/$f"
     done
 
@@ -96,6 +97,12 @@ if [ -d /usr/lib/cuems/bin ]; then
         echo "WARNING: check-ip.sh is not executable, fixing..." >&2
         chmod +x /usr/lib/cuems/bin/check-ip.sh
     fi
+fi
+
+# JACK settings of this box: copied only when missing, never overwritten. Not a
+# conffile, so that no upgrade asks about, or changes, a site's own file.
+if [ ! -e /etc/default/jack ] && [ -r /usr/share/cuems/jack.default ]; then
+    install -m 0644 /usr/share/cuems/jack.default /etc/default/jack
 fi
 
 if [ -f /usr/bin/cuems-hdmi-audio-map ]; then
@@ -229,6 +236,7 @@ elif command -v grub-mkconfig >/dev/null 2>&1 && [ -d /boot/grub ]; then
     grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || \
         echo "WARNING: grub-mkconfig failed; the CUEMS recovery entry is not in grub.cfg" >&2
 fi
+/usr/lib/cuems/bin/cuems-grub-quiet || true
 
 # Migration: cuems-midiconnector.service moved from cuems-controller.target
 # to cuems-node.target. deb-systemd-helper recreates the symlink at the new
@@ -361,64 +369,24 @@ if [ ! -e "$ADMIN_MARKER" ]; then
     touch "$ADMIN_MARKER"
 fi
 
-# Generate SSL certificates for Apache2 if they don't exist
-SSL_CERT="/etc/ssl/certs/apache-selfsigned.crt"
-SSL_KEY="/etc/ssl/private/apache-selfsigned.key"
-SSL_SERVER_NAME="cuems.local"
-SSL_ALIAS_NAME="controller.local"
-
-if [ ! -f "$SSL_CERT" ] || [ ! -f "$SSL_KEY" ]; then
-    # Ensure directories exist
-    mkdir -p /etc/ssl/certs
-    mkdir -p /etc/ssl/private
-    
-    # Generate self-signed certificate with Subject Alternative Name (SAN)
-    if command -v openssl >/dev/null 2>&1; then
-        # Create temporary config file for SAN extension
-        SSL_CONFIG=$(mktemp)
-        cat > "$SSL_CONFIG" <<EOF
-[req]
-distinguished_name = req_distinguished_name
-req_extensions = v3_req
-prompt = no
-
-[req_distinguished_name]
-C = ES
-ST = State
-L = City
-O = CUEMS
-CN = ${SSL_SERVER_NAME}
-
-[v3_req]
-keyUsage = keyEncipherment, dataEncipherment
-extendedKeyUsage = serverAuth
-subjectAltName = @alt_names
-
-[alt_names]
-DNS.1 = ${SSL_SERVER_NAME}
-DNS.2 = ${SSL_ALIAS_NAME}
-EOF
-        
-        openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-            -keyout "$SSL_KEY" \
-            -out "$SSL_CERT" \
-            -config "$SSL_CONFIG" \
-            -extensions v3_req \
-            2>/dev/null
-        
-        # Clean up temporary config file
-        rm -f "$SSL_CONFIG"
-        
-        # Set proper permissions
-        chmod 644 "$SSL_CERT"
-        chmod 600 "$SSL_KEY"
-        
-        echo "Generated SSL certificate for ${SSL_SERVER_NAME} and ${SSL_ALIAS_NAME}"
-    else
-        echo "WARNING: openssl not found, cannot generate SSL certificates!" >&2
-        echo "Apache2 SSL site may not work without certificates." >&2
-    fi
+# The project library. The engines, the editor and the MIDI connector cannot
+# start without it (ReadWritePaths), and a box installed from zero has none: no
+# package made it, older boxes had it by hand. Made only when nothing is there,
+# so an upgrade never touches a library in use, its owner or a link to another
+# disk. cuems-utils makes the folders inside. The user exists: the preinst made it.
+# BEGIN cuems library
+if [ ! -e /opt/cuems_library ] && [ ! -L /opt/cuems_library ]; then
+    install -d -m 0755 -o cuems -g cuems /opt/cuems_library
 fi
+# END cuems library
+
+# Generate SSL certificates for Apache2 if they don't exist (the first boot of a
+# box written from the base image uses the same helper). A failure here must not
+# leave the package half configured.
+/usr/lib/cuems/bin/cuems-make-tls-cert || {
+    echo "WARNING: cannot generate SSL certificates!" >&2
+    echo "Apache2 SSL site may not work without certificates." >&2
+}
 
 # Enable Apache2 modules
 if command -v a2enmod >/dev/null 2>&1; then

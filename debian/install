@@ -19,6 +19,8 @@ scripts/cuems-dhcp-probe usr/lib/cuems/bin/
 # Shared state readers, sourced by all of the above, by check-ip.sh and by the
 # dhclient exit hook. Not executable: it is never run.
 usr/lib/cuems/net-mode.sh usr/lib/cuems/
+# Where the controller is: one rule for log upload and time source.
+usr/lib/cuems/cuems_controller_address.py usr/lib/cuems/
 # dhclient exit hook. Shipped under /usr/lib and symlinked into
 # /etc/dhcp/dhclient-exit-hooks.d/ by the postinst: a file under /etc/ would be
 # a conffile, which a downgrade cannot take away and an upgrade may not replace.
@@ -53,6 +55,9 @@ usr/share/doc/cuems-common/firewall.README usr/share/doc/cuems-common/
 # /etc/ssh/sshd_config.d/50-cuems.conf so a locked-out operator at
 # the TTY console can find the recovery account.
 docs/default-credentials.md usr/share/doc/cuems-common/
+docs/platform-profiles.md usr/share/doc/cuems-common/
+docs/first-boot.md usr/share/doc/cuems-common/
+docs/set-role.md usr/share/doc/cuems-common/
 usr/lib/cuems/bin/cuems-wait-controller usr/lib/cuems/bin/
 
 # rtpmidid role-aware INI templates (read by cuems-write-rtpmidid-config)
@@ -74,6 +79,10 @@ usr/bin/cuems-hdmi-audio-map usr/bin/
 usr/bin/cuems-journal-vacuum usr/bin/
 usr/bin/cuems-logs usr/bin/
 usr/bin/cuems-ola-profile usr/bin/
+# Hardware settings per platform; profiles come with usr/share/cuems/* below.
+usr/bin/cuems-platform usr/bin/
+# Controller or node. Run by an operator, never by a package script.
+usr/bin/cuems-set-role usr/bin/
 # usr/bin/cuems-stop RETIRED in 1.3.0-16: hardcoded to a long-gone venue's power
 # relay (192.168.3.20) and SSH targets (stagelab@192.168.2.20x), and its only
 # caller was the equally dead /etc/acpi/ handler chain. The `cuems-stop` shell
@@ -101,6 +110,16 @@ etc/systemd/system/cuems-displays-on.service lib/systemd/system/
 # GPU clock pin (869eq54nj). Same arrangement: enabled unconditionally in
 # postinst, gated behind enabled= in /etc/cuems/gpu-pin.conf, shipped false.
 etc/systemd/system/cuems-gpu-pin.service lib/systemd/system/
+# First boot of a box written from the base image. All of it is inert unless
+# /var/lib/cuems/firstboot.armed exists, which only sealing an image creates:
+# the generator picks cuems-firstboot.target only then.
+etc/systemd/system/cuems-firstboot.target lib/systemd/system/
+etc/systemd/system/cuems-firstboot.service lib/systemd/system/
+etc/systemd/system/cuems-firstboot-rescue.service lib/systemd/system/
+usr/lib/cuems/systemd/cuems-firstboot-generator lib/systemd/system-generators/
+usr/lib/cuems/bin/cuems-firstboot usr/lib/cuems/bin/
+usr/lib/cuems/bin/cuems-firstboot-rescue usr/lib/cuems/bin/
+usr/lib/cuems/bin/cuems-make-tls-cert usr/lib/cuems/bin/
 # hostapd.service itself is owned by the upstream `hostapd` Debian package.
 # cuems-common adds cuems-wifi.target / cuems-wifi.service plumbing and the
 # /run/cuems/hostapd.conf redirect via drop-ins under hostapd.service.d/
@@ -124,6 +143,9 @@ etc/systemd/system/*.path lib/systemd/system/
 etc/systemd/system/*.timer lib/systemd/system/
 # Systemd drop-in directories (package-provided overrides)
 etc/systemd/system/avahi-daemon.d/* lib/systemd/system/avahi-daemon.service.d/
+etc/systemd/system/avahi-daemon.socket.d/* lib/systemd/system/avahi-daemon.socket.d/
+etc/systemd/system/ifup@.service.d/* lib/systemd/system/ifup@.service.d/
+etc/systemd/system/networking.service.d/* lib/systemd/system/networking.service.d/
 etc/systemd/system/apache2.service.d/* lib/systemd/system/apache2.service.d/
 etc/systemd/system/hostapd.service.d/* lib/systemd/system/hostapd.service.d/
 etc/systemd/system/isc-dhcp-server.service.d/* lib/systemd/system/isc-dhcp-server.service.d/
@@ -155,6 +177,14 @@ etc/systemd/user/wireplumber.service etc/systemd/user/
 # file. Installed under /etc/, so dpkg tracks it as a conffile: see the
 # matching update-grub in debian/postinst and debian/postrm.
 etc/grub.d/11_cuems_recovery etc/grub.d/
+etc/grub.d/09_cuems_esc_menu etc/grub.d/
+# The boot screen on a box: GRUB without text, the splash kept until the compositor shows.
+usr/lib/cuems/bin/cuems-grub-quiet usr/lib/cuems/bin/
+etc/apt/apt.conf.d/99cuems-grub-quiet etc/apt/apt.conf.d/
+etc/kernel/postinst.d/zzz-cuems-grub-quiet etc/kernel/postinst.d/
+etc/kernel/postrm.d/zzz-cuems-grub-quiet etc/kernel/postrm.d/
+etc/systemd/system/plymouth-quit.service.d/* lib/systemd/system/plymouth-quit.service.d/
+etc/systemd/system/getty@tty1.service.d/* lib/systemd/system/getty@tty1.service.d/
 
 # Shell aliases
 etc/profile.d/cuems.sh etc/profile.d/
@@ -266,3 +296,19 @@ usr/lib/tmpfiles.d/cuems-exports.conf usr/lib/tmpfiles.d/
 # hooks the poweroff transition instead and therefore also covers
 # `systemctl poweroff`.
 
+# The boot and shutdown screen (splash/formitgo/). Files only: no script of this
+# package selects it, so an upgrade changes no box. The image recipe selects it,
+# and installs plymouth.
+usr/share/plymouth/themes/formitgo/arc-*.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/c1.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/c2.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/dot.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/floor.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/formitgo.plymouth usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/grub.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/formitgo.script usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/l.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/r.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/sq.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/sl-*.png usr/share/plymouth/themes/formitgo/
+usr/share/plymouth/themes/formitgo/wm-*.png usr/share/plymouth/themes/formitgo/

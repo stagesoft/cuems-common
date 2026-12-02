@@ -1,0 +1,883 @@
+# SPDX-FileCopyrightText: 2026 Stagelab Coop SCCL
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileContributor: Ion Reguera <ion@stagelab.coop>
+# MADE by splash/formitgo/make-theme.py: change formitgo.script.in there.
+# ---
+# Starting: the Stagelab logo is revealed letter by letter, then FormitGo piece by
+# piece and letter by letter, each in about two seconds and by TIME, not by progress:
+# a short boot shows them being revealed, a long one shows the waves, which leave the
+# Stagelab dot in beats as the boot goes on. Stopping: the same reveal run backwards,
+# and the rings come back to the dot. When nothing moves for a while, one soft ring
+# now and then. (Ion, 2026-12-01)
+
+level_5 = [];
+level_8 = [];
+ring_base = [];
+ring_upto = [];
+arc_x = [];
+arc_y = [];
+sl_x = [];
+sl_y = [];
+wm_x = [];
+wm_y = [];
+PLACE_FLOOR_X = 796;
+PLACE_FLOOR_Y = 501;
+PLACE_SQ_X = 866;
+PLACE_SQ_Y = 355;
+PLACE_C1_X = 866;
+PLACE_C1_Y = 237;
+PLACE_C2_X = 987;
+PLACE_C2_Y = 355;
+PLACE_L_X = 834;
+PLACE_L_Y = 105;
+PLACE_R_X = 957;
+PLACE_R_Y = 105;
+PLACE_DOT_X = 762;
+PLACE_DOT_Y = 873;
+SL_COUNT = 8;
+sl_x[0] = 721;
+sl_y[0] = 869;
+sl_x[1] = 789;
+sl_y[1] = 877;
+sl_x[2] = 836;
+sl_y[2] = 892;
+sl_x[3] = 899;
+sl_y[3] = 892;
+sl_x[4] = 970;
+sl_y[4] = 892;
+sl_x[5] = 1042;
+sl_y[5] = 869;
+sl_x[6] = 1069;
+sl_y[6] = 892;
+sl_x[7] = 1136;
+sl_y[7] = 869;
+WM_COUNT = 8;
+wm_x[0] = 731;
+wm_y[0] = 619;
+wm_x[1] = 774;
+wm_y[1] = 640;
+wm_x[2] = 833;
+wm_y[2] = 640;
+wm_x[3] = 877;
+wm_y[3] = 640;
+wm_x[4] = 952;
+wm_y[4] = 619;
+wm_x[5] = 986;
+wm_y[5] = 628;
+wm_x[6] = 1034;
+wm_y[6] = 640;
+wm_x[7] = 1092;
+wm_y[7] = 640;
+DOT_X = 771.90;
+DOT_Y = 882.80;
+DOT_R = 6.4182;          # on the stage
+STAGE_SCALE = 1.5;
+ARCS = 16;
+RING_LINE = 3.6;
+RING_SETS = 11;
+ring_base[0] = 12;
+ring_upto[0] = 15.2;
+arc_x[0] = 8;
+arc_y[0] = -3;
+arc_x[1] = 5;
+arc_y[1] = 1;
+arc_x[2] = 1;
+arc_y[2] = 5;
+arc_x[3] = -3;
+arc_y[3] = 8;
+arc_x[4] = -8;
+arc_y[4] = 8;
+arc_x[5] = -12;
+arc_y[5] = 5;
+arc_x[6] = -14;
+arc_y[6] = 1;
+arc_x[7] = -15;
+arc_y[7] = -3;
+arc_x[8] = -15;
+arc_y[8] = -8;
+arc_x[9] = -14;
+arc_y[9] = -12;
+arc_x[10] = -12;
+arc_y[10] = -14;
+arc_x[11] = -8;
+arc_y[11] = -15;
+arc_x[12] = -3;
+arc_y[12] = -15;
+arc_x[13] = 1;
+arc_y[13] = -14;
+arc_x[14] = 5;
+arc_y[14] = -12;
+arc_x[15] = 8;
+arc_y[15] = -8;
+ring_base[1] = 19;
+ring_upto[1] = 24.0;
+arc_x[16] = 14;
+arc_y[16] = -3;
+arc_x[17] = 10;
+arc_y[17] = 4;
+arc_x[18] = 4;
+arc_y[18] = 10;
+arc_x[19] = -3;
+arc_y[19] = 14;
+arc_x[20] = -11;
+arc_y[20] = 14;
+arc_x[21] = -17;
+arc_y[21] = 10;
+arc_x[22] = -21;
+arc_y[22] = 4;
+arc_x[23] = -22;
+arc_y[23] = -3;
+arc_x[24] = -22;
+arc_y[24] = -11;
+arc_x[25] = -21;
+arc_y[25] = -17;
+arc_x[26] = -17;
+arc_y[26] = -21;
+arc_x[27] = -11;
+arc_y[27] = -22;
+arc_x[28] = -3;
+arc_y[28] = -22;
+arc_x[29] = 4;
+arc_y[29] = -21;
+arc_x[30] = 10;
+arc_y[30] = -17;
+arc_x[31] = 14;
+arc_y[31] = -11;
+ring_base[2] = 31;
+ring_upto[2] = 39.2;
+arc_x[32] = 25;
+arc_y[32] = -3;
+arc_x[33] = 19;
+arc_y[33] = 9;
+arc_x[34] = 9;
+arc_y[34] = 19;
+arc_x[35] = -3;
+arc_y[35] = 25;
+arc_x[36] = -15;
+arc_y[36] = 25;
+arc_x[37] = -25;
+arc_y[37] = 19;
+arc_x[38] = -32;
+arc_y[38] = 9;
+arc_x[39] = -34;
+arc_y[39] = -3;
+arc_x[40] = -34;
+arc_y[40] = -15;
+arc_x[41] = -32;
+arc_y[41] = -25;
+arc_x[42] = -25;
+arc_y[42] = -32;
+arc_x[43] = -15;
+arc_y[43] = -34;
+arc_x[44] = -3;
+arc_y[44] = -34;
+arc_x[45] = 9;
+arc_y[45] = -32;
+arc_x[46] = 19;
+arc_y[46] = -25;
+arc_x[47] = 25;
+arc_y[47] = -15;
+ring_base[3] = 49;
+ring_upto[3] = 62.0;
+arc_x[48] = 42;
+arc_y[48] = -3;
+arc_x[49] = 31;
+arc_y[49] = 15;
+arc_x[50] = 15;
+arc_y[50] = 31;
+arc_x[51] = -3;
+arc_y[51] = 42;
+arc_x[52] = -22;
+arc_y[52] = 42;
+arc_x[53] = -38;
+arc_y[53] = 31;
+arc_x[54] = -49;
+arc_y[54] = 15;
+arc_x[55] = -52;
+arc_y[55] = -3;
+arc_x[56] = -52;
+arc_y[56] = -22;
+arc_x[57] = -49;
+arc_y[57] = -38;
+arc_x[58] = -38;
+arc_y[58] = -49;
+arc_x[59] = -22;
+arc_y[59] = -52;
+arc_x[60] = -3;
+arc_y[60] = -52;
+arc_x[61] = 15;
+arc_y[61] = -49;
+arc_x[62] = 31;
+arc_y[62] = -38;
+arc_x[63] = 42;
+arc_y[63] = -22;
+ring_base[4] = 79;
+ring_upto[4] = 99.9;
+arc_x[64] = 70;
+arc_y[64] = -3;
+arc_x[65] = 53;
+arc_y[65] = 27;
+arc_x[66] = 27;
+arc_y[66] = 53;
+arc_x[67] = -3;
+arc_y[67] = 70;
+arc_x[68] = -34;
+arc_y[68] = 70;
+arc_x[69] = -59;
+arc_y[69] = 53;
+arc_x[70] = -76;
+arc_y[70] = 27;
+arc_x[71] = -82;
+arc_y[71] = -3;
+arc_x[72] = -82;
+arc_y[72] = -34;
+arc_x[73] = -76;
+arc_y[73] = -59;
+arc_x[74] = -59;
+arc_y[74] = -76;
+arc_x[75] = -34;
+arc_y[75] = -82;
+arc_x[76] = -3;
+arc_y[76] = -82;
+arc_x[77] = 27;
+arc_y[77] = -76;
+arc_x[78] = 53;
+arc_y[78] = -59;
+arc_x[79] = 70;
+arc_y[79] = -34;
+ring_base[5] = 126;
+ring_upto[5] = 159.4;
+arc_x[80] = 113;
+arc_y[80] = -3;
+arc_x[81] = 86;
+arc_y[81] = 45;
+arc_x[82] = 45;
+arc_y[82] = 86;
+arc_x[83] = -3;
+arc_y[83] = 113;
+arc_x[84] = -52;
+arc_y[84] = 113;
+arc_x[85] = -92;
+arc_y[85] = 86;
+arc_x[86] = -120;
+arc_y[86] = 45;
+arc_x[87] = -129;
+arc_y[87] = -3;
+arc_x[88] = -129;
+arc_y[88] = -52;
+arc_x[89] = -120;
+arc_y[89] = -92;
+arc_x[90] = -92;
+arc_y[90] = -120;
+arc_x[91] = -52;
+arc_y[91] = -129;
+arc_x[92] = -3;
+arc_y[92] = -129;
+arc_x[93] = 45;
+arc_y[93] = -120;
+arc_x[94] = 86;
+arc_y[94] = -92;
+arc_x[95] = 113;
+arc_y[95] = -52;
+ring_base[6] = 201;
+ring_upto[6] = 254.2;
+arc_x[96] = 182;
+arc_y[96] = -3;
+arc_x[97] = 139;
+arc_y[97] = 74;
+arc_x[98] = 74;
+arc_y[98] = 139;
+arc_x[99] = -3;
+arc_y[99] = 182;
+arc_x[100] = -80;
+arc_y[100] = 182;
+arc_x[101] = -145;
+arc_y[101] = 139;
+arc_x[102] = -189;
+arc_y[102] = 74;
+arc_x[103] = -204;
+arc_y[103] = -3;
+arc_x[104] = -204;
+arc_y[104] = -80;
+arc_x[105] = -189;
+arc_y[105] = -145;
+arc_x[106] = -145;
+arc_y[106] = -189;
+arc_x[107] = -80;
+arc_y[107] = -204;
+arc_x[108] = -3;
+arc_y[108] = -204;
+arc_x[109] = 74;
+arc_y[109] = -189;
+arc_x[110] = 139;
+arc_y[110] = -145;
+arc_x[111] = 182;
+arc_y[111] = -80;
+ring_base[7] = 322;
+ring_upto[7] = 407.3;
+arc_x[112] = 294;
+arc_y[112] = -3;
+arc_x[113] = 224;
+arc_y[113] = 120;
+arc_x[114] = 120;
+arc_y[114] = 224;
+arc_x[115] = -3;
+arc_y[115] = 294;
+arc_x[116] = -127;
+arc_y[116] = 294;
+arc_x[117] = -231;
+arc_y[117] = 224;
+arc_x[118] = -301;
+arc_y[118] = 120;
+arc_x[119] = -325;
+arc_y[119] = -3;
+arc_x[120] = -325;
+arc_y[120] = -127;
+arc_x[121] = -301;
+arc_y[121] = -231;
+arc_x[122] = -231;
+arc_y[122] = -301;
+arc_x[123] = -127;
+arc_y[123] = -325;
+arc_x[124] = -3;
+arc_y[124] = -325;
+arc_x[125] = 120;
+arc_y[125] = -301;
+arc_x[126] = 224;
+arc_y[126] = -231;
+arc_x[127] = 294;
+arc_y[127] = -127;
+ring_base[8] = 515;
+ring_upto[8] = 651.4;
+arc_x[128] = 472;
+arc_y[128] = -3;
+arc_x[129] = 361;
+arc_y[129] = 194;
+arc_x[130] = 194;
+arc_y[130] = 361;
+arc_x[131] = -3;
+arc_y[131] = 472;
+arc_x[132] = -200;
+arc_y[132] = 472;
+arc_x[133] = -367;
+arc_y[133] = 361;
+arc_x[134] = -479;
+arc_y[134] = 194;
+arc_x[135] = -518;
+arc_y[135] = -3;
+arc_x[136] = -518;
+arc_y[136] = -200;
+arc_x[137] = -479;
+arc_y[137] = -367;
+arc_x[138] = -367;
+arc_y[138] = -479;
+arc_x[139] = -200;
+arc_y[139] = -518;
+arc_x[140] = -3;
+arc_y[140] = -518;
+arc_x[141] = 194;
+arc_y[141] = -479;
+arc_x[142] = 361;
+arc_y[142] = -367;
+arc_x[143] = 472;
+arc_y[143] = -200;
+ring_base[9] = 825;
+ring_upto[9] = 1043.6;
+arc_x[144] = 759;
+arc_y[144] = -3;
+arc_x[145] = 580;
+arc_y[145] = 312;
+arc_x[146] = 312;
+arc_y[146] = 580;
+arc_x[147] = -3;
+arc_y[147] = 759;
+arc_x[148] = -319;
+arc_y[148] = 759;
+arc_x[149] = -587;
+arc_y[149] = 580;
+arc_x[150] = -766;
+arc_y[150] = 312;
+arc_x[151] = -828;
+arc_y[151] = -3;
+arc_x[152] = -828;
+arc_y[152] = -319;
+arc_x[153] = -766;
+arc_y[153] = -587;
+arc_x[154] = -587;
+arc_y[154] = -766;
+arc_x[155] = -319;
+arc_y[155] = -828;
+arc_x[156] = -3;
+arc_y[156] = -828;
+arc_x[157] = 312;
+arc_y[157] = -766;
+arc_x[158] = 580;
+arc_y[158] = -587;
+arc_x[159] = 759;
+arc_y[159] = -319;
+ring_base[10] = 1319;
+ring_upto[10] = 1668.4;
+arc_x[160] = 1215;
+arc_y[160] = -3;
+arc_x[161] = 929;
+arc_y[161] = 501;
+arc_x[162] = 501;
+arc_y[162] = 929;
+arc_x[163] = -3;
+arc_y[163] = 1215;
+arc_x[164] = -508;
+arc_y[164] = 1215;
+arc_x[165] = -936;
+arc_y[165] = 929;
+arc_x[166] = -1222;
+arc_y[166] = 501;
+arc_x[167] = -1322;
+arc_y[167] = -3;
+arc_x[168] = -1322;
+arc_y[168] = -508;
+arc_x[169] = -1222;
+arc_y[169] = -936;
+arc_x[170] = -936;
+arc_y[170] = -1222;
+arc_x[171] = -508;
+arc_y[171] = -1322;
+arc_x[172] = -3;
+arc_y[172] = -1322;
+arc_x[173] = 501;
+arc_y[173] = -1222;
+arc_x[174] = 929;
+arc_y[174] = -936;
+arc_x[175] = 1215;
+arc_y[175] = -508;
+level_5[0] = 520.000;
+level_5[1] = 288.890;
+level_5[2] = 128.489;
+level_5[3] = 51.067;
+level_5[4] = 18.706;
+level_5[5] = 6.418;
+level_8[0] = 520.000;
+level_8[1] = 375.100;
+level_8[2] = 239.116;
+level_8[3] = 143.193;
+level_8[4] = 81.948;
+level_8[5] = 45.225;
+level_8[6] = 24.205;
+level_8[7] = 12.613;
+level_8[8] = 6.418;
+
+RATE = 50;                       # frames a second
+BEAT_FROM = 0.06;
+BEAT_TO = 0.955;
+SHUTDOWN_SECONDS = 1.7;          # Plymouth gives no progress when stopping; a box takes 2.2 to 2.5 s
+STOP_BEAT_TO = 0.8;              # the last beat of a shutdown, of SHUTDOWN_SECONDS
+STOP_LIFE = 0.75;                # a ring coming back to the dot, and the last one
+STOP_LAST_LIFE = 0.9;
+STOP_SWELL_AFTER = 0.5;          # the dot swells once, as it takes the last rings
+STOP_SWELL = 0.4;
+STOP_LOGO_SECONDS = 1.8;         # both logos come apart in this
+STILL_SECONDS = 1.2;
+STOP_WAIT_AFTER = 1.1;           # after the last beat of a shutdown: its rings are gone
+# The reveal, in seconds from the start: Stagelab first, FormitGo from a second on.
+STAGELAB_AT = 0;
+STAGELAB_SPAN = 2.0;
+FORMITGO_AT = 1.0;
+FORMITGO_SPAN = 2.0;
+REVEAL_END = 3.0;
+LETTER_FADE = 0.5;
+PIECE_FADE = 0.4;
+DOT_FADE = 0.4;
+IDLE_EVERY = 2.6;
+IDLE_LIFE = 2.1;
+IDLE_FAR = 150;
+RINGS = 10;
+RING_EVERY = 2;                  # the rings, which cost the most, at half the rate
+
+mode = Plymouth.GetMode();
+stopping = 0;
+if (mode == "shutdown") stopping = 1;
+if (mode == "reboot") stopping = 1;
+
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+# CAREFUL in every function: assigning to a name that also exists outside it writes
+# THAT one (loop counters such as k, i and s do exist outside). A function that wants
+# its own says local.name = ... first. A loop that never ended stopped the boot.
+
+# the pictures are made for 1920x1080: fitted into the screen, centred
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+fit = Math.Min(screen_width / 1920, screen_height / 1080);
+left = Window.GetX() + (screen_width - 1920 * fit) / 2;
+top = Window.GetY() + (screen_height - 1080 * fit) / 2;
+unit = STAGE_SCALE * fit;        # one unit of the 1280x720 stage, in pixels
+
+fun fitted(name) {
+    image = Image(name + ".png");
+    if (fit != 1)
+        image = image.Scale(Math.Max(1, Math.Int(image.GetWidth() * fit)),
+                            Math.Max(1, Math.Int(image.GetHeight() * fit)));
+    return image;
+}
+
+fun piece(name, x, y, z) {
+    p = [];
+    p.shown_opacity = -1;
+    p.shown_lift = 0;
+    p.image = fitted(name);
+    p.sprite = Sprite(p.image);
+    p.x = left + x * fit;
+    p.y = top + y * fit;
+    p.z = z;
+    p.sprite.SetPosition(p.x, p.y, z);
+    p.sprite.SetOpacity(0);
+    return p;
+}
+
+fun show(p, opacity, lift) {
+    if (p.shown_opacity == opacity && p.shown_lift == lift) return;
+    p.shown_opacity = opacity;
+    p.shown_lift = lift;
+    p.sprite.SetPosition(p.x, p.y + lift * unit, p.z);
+    p.sprite.SetOpacity(opacity);
+}
+
+floor_piece = piece("floor", PLACE_FLOOR_X, PLACE_FLOOR_Y, 20);
+sq_piece = piece("sq", PLACE_SQ_X, PLACE_SQ_Y, 21);
+c1_piece = piece("c1", PLACE_C1_X, PLACE_C1_Y, 22);
+c2_piece = piece("c2", PLACE_C2_X, PLACE_C2_Y, 23);
+l_piece = piece("l", PLACE_L_X, PLACE_L_Y, 24);
+r_piece = piece("r", PLACE_R_X, PLACE_R_Y, 25);
+# the wordmarks, a picture per letter, left to right
+wm_piece = [];
+for (k = 0; k < WM_COUNT; k++)
+    wm_piece[k] = piece("wm-" + k, wm_x[k], wm_y[k], 26);
+sl_piece = [];
+for (k = 0; k < SL_COUNT; k++)
+    sl_piece[k] = piece("sl-" + k, sl_x[k], sl_y[k], 27);
+dot_piece = piece("dot", PLACE_DOT_X, PLACE_DOT_Y, 28);
+dot_width = dot_piece.image.GetWidth();
+dot_height = dot_piece.image.GetHeight();
+
+# a ring is drawn as ARCS arcs, each scaled from a small picture of its own:
+# scaling a whole ring took a whole core in every frame
+# all of them in one list: arc k of size s is number s * ARCS + k
+arc_image = [];
+for (s = 0; s < RING_SETS; s++)
+    for (k = 0; k < ARCS; k++)
+        arc_image[s * ARCS + k] = Image("arc-" + s + "-" + k + ".png");
+
+fun new_ring(z) {
+    local.k = 0;
+    made = [];
+    made.sprites = [];
+    made.seen = [];
+    for (k = 0; k < ARCS; k++) {
+        made.sprites[k] = Sprite();
+        made.sprites[k].SetOpacity(0);
+        made.seen[k] = 0;
+    }
+    made.size = -10;
+    made.shown = 0;
+    made.z = z;
+    return made;
+}
+
+ring = [];
+for (i = 0; i < RINGS; i++)
+    ring[i] = new_ring(5);
+idle = new_ring(6);
+
+fun hide_ring(which) {
+    local.k = 0;
+    if (!which.shown) return;
+    for (k = 0; k < ARCS; k++)
+        which.sprites[k].SetOpacity(0);
+    which.shown = 0;
+}
+
+# the arcs at this size; those that fall outside the screen are not scaled
+fun scale_ring(which, pixels) {
+    local.s = 0; local.k = 0;
+    for (s = 0; s < RING_SETS - 1; s++)
+        if (pixels <= global.ring_upto[s]) break;
+    scale = pixels / global.ring_base[s];
+    centre_x = left + DOT_X * fit;
+    centre_y = top + DOT_Y * fit;
+    for (k = 0; k < ARCS; k++) {
+        number = s * ARCS + k;
+        image = global.arc_image[number];
+        # both edges rounded the same way, so that neighbours keep meeting
+        x = Math.Int(centre_x + global.arc_x[number] * scale + 0.5);
+        y = Math.Int(centre_y + global.arc_y[number] * scale + 0.5);
+        right = Math.Int(centre_x + (global.arc_x[number] + image.GetWidth()) * scale + 0.5);
+        bottom = Math.Int(centre_y + (global.arc_y[number] + image.GetHeight()) * scale + 0.5);
+        if (right <= Window.GetX() || bottom <= Window.GetY()
+            || x >= Window.GetX() + global.screen_width || y >= Window.GetY() + global.screen_height) {
+            which.seen[k] = 0;
+            which.sprites[k].SetOpacity(0);
+        } else {
+            which.seen[k] = 1;
+            which.sprites[k].SetImage(image.Scale(Math.Max(1, right - x), Math.Max(1, bottom - y)));
+            which.sprites[k].SetPosition(x, y, which.z);
+        }
+    }
+    which.size = pixels;
+}
+
+# radius on the stage
+fun set_ring(which, radius, opacity) {
+    local.k = 0;
+    pixels = radius * unit;
+    # none beyond the farthest corner from the dot, nor one too faint to see
+    if (opacity < 0.012 || pixels > 1480 * fit || pixels < 2) {
+        hide_ring(which);
+        return;
+    }
+    # scaled again only when it has grown or shrunk enough to be seen
+    if (Math.Abs(pixels - which.size) >= 2)
+        scale_ring(which, pixels);
+    for (k = 0; k < ARCS; k++)
+        if (which.seen[k]) which.sprites[k].SetOpacity(opacity);
+    which.shown = 1;
+}
+
+if (stopping) dot_piece.sprite.SetOpacity(1);
+
+fun clamp01(x) { return Math.Clamp(x, 0, 1); }
+fun part(x, a, b) { return clamp01((x - a) / (b - a)); }
+fun ease_out(t) { u = 1 - t; return 1 - u * u * u; }
+fun ease_in_out(t) {
+    if (t < 0.5) return 4 * t * t * t;
+    u = -2 * t + 2;
+    return 1 - u * u * u / 2;
+}
+fun flick(q, a) {
+    local.k = 0;
+    k = part(q, a, a + 0.12);
+    if (k <= 0) return 0;
+    if (k < 0.35) return 0.9;
+    if (k < 0.6) return 0.25;
+    return 1;
+}
+
+progress = 0;
+frame = 0;
+beats = 8;
+beats_chosen = 0;
+if (stopping) {
+    beats = 5;
+    beats_chosen = 1;
+}
+beat_time = [];
+next_beat = 1;
+still_progress = -1;
+still_since = 0;
+
+fun on_progress(duration, value) {
+    if (global.stopping) return;     # stopping keeps its own clock
+    global.progress = Math.Max(global.progress, clamp01(value));
+    # how long this boot is expected to take decides the number of beats, once
+    if (global.beats_chosen == 0 && value >= 0.05) {
+        if (duration / value <= 6) global.beats = 5;
+        else global.beats = 8;
+        global.beats_chosen = 1;
+    }
+}
+
+fun level_of(i) {
+    if (global.beats == 5) return global.level_5[i];
+    return global.level_8[i];
+}
+
+fun beat_at(i) {
+    to = BEAT_TO;
+    if (global.stopping) to = STOP_BEAT_TO;
+    return BEAT_FROM + (i - 1) * (to - BEAT_FROM) / (global.beats - 1);
+}
+
+# one piece or letter appears at `at` (seconds into the reveal) and takes `fade`
+fun appear(p, t, at, fade, lift_from, alive) {
+    local.k = 0;
+    k = ease_out(part(t, at, at + fade));
+    show(p, k * alive, lift_from * (1 - k));
+}
+
+# The whole reveal at time t (seconds into it), for starting and, run backwards,
+# for stopping. `seconds` is the real time, only for the pieces' breathing.
+fun reveal(t, seconds) {
+    local.k = 0;
+    alive = 1;
+    if (!global.stopping && global.progress < 0.86) alive = 0.82 + 0.18 * Math.Sin(seconds / 0.38);
+    if (!global.stopping) show(global.dot_piece, ease_out(part(t, 0, DOT_FADE)), 0);
+
+    step = (STAGELAB_SPAN - LETTER_FADE) / (SL_COUNT - 1);
+    for (k = 0; k < SL_COUNT; k++)
+        appear(global.sl_piece[k], t, STAGELAB_AT + k * step, LETTER_FADE, 4, 1);
+
+    # FormitGo: the floor, the square, the two circles, the two strokes, then the letters
+    items = 6 + WM_COUNT;
+    step = (FORMITGO_SPAN - PIECE_FADE) / (items - 1);
+    at = FORMITGO_AT;
+    appear(global.floor_piece, t, at, PIECE_FADE, 6, 1);
+    appear(global.sq_piece, t, at + step, PIECE_FADE, -9, alive);
+    appear(global.c1_piece, t, at + 2 * step, PIECE_FADE, -9, alive);
+    appear(global.c2_piece, t, at + 3 * step, PIECE_FADE, -9, alive);
+    show(global.l_piece, flick(t, at + 4 * step), 0);
+    show(global.r_piece, flick(t, at + 5 * step), 0);
+    for (k = 0; k < WM_COUNT; k++)
+        appear(global.wm_piece[k], t, at + (6 + k) * step, PIECE_FADE, 4, 1);
+}
+
+# the rings of the beats; answers how many ring pictures it used
+fun beat_rings(seconds) {
+    local.i = 0; local.k = 0;
+    used = 0;
+    count = global.beats;
+    for (i = count; i >= 1; i--) {
+        if (i >= global.next_beat) continue;
+        age = seconds - global.beat_time[i];
+        last = 0;
+        if (i == count) last = 1;
+        rings = 2;
+        if (last) rings = 3;
+        for (j = 0; j < rings; j++) {
+            if (used >= RINGS) break;
+            if (global.stopping) {
+                life = STOP_LIFE; if (last) life = STOP_LAST_LIFE;
+                k = (age - j * 0.1) / life;
+                if (k < 0 || k > 1) continue;
+                from = level_of(i - 1) + j * 16;
+                if (last) from = level_of(i - 1) + 120 + j * 44;
+                radius = from - (from - DOT_R) * ease_in_out(k);
+                peak = 0.25 + 0.35 * i / count; if (last) peak = 0.95;
+                opacity = peak / (1 + j * 0.7) * Math.Sin(Math.Pi * k);
+            } else {
+                life = 1.25; if (last) life = 1.5;
+                k = (age - 0.08 - j * 0.2) / life;
+                if (k < 0 || k > 1) continue;
+                to = level_of(count - i);
+                reach = 50 + to * 0.45 + j * 14;
+                if (last) reach = 110 + to * 0.45 + j * 40;
+                radius = to + reach * ease_out(k);
+                peak = 0.45 + 0.4 * i / count; if (last) peak = 0.95;
+                opacity = peak / (1 + j * 0.7) * (1 - k) * Math.Sqrt(1 - k);
+            }
+            set_ring(global.ring[used], radius, opacity);
+            used++;
+        }
+    }
+    return used;
+}
+
+fun idle_ring(seconds, p) {
+    local.k = 0;
+    if (global.stopping) {
+        # the clock is its own: it never stalls. A shutdown that outlasts it must
+        # not leave a still screen, so the wave starts after the last rings
+        if (global.next_beat <= global.beats) quiet = -1;
+        else quiet = seconds - global.beat_time[global.beats] - STOP_WAIT_AFTER;
+    } else {
+        if (Math.Abs(p - global.still_progress) > 0.002) {
+            global.still_progress = p;
+            global.still_since = seconds;
+        }
+        quiet = seconds - global.still_since - STILL_SECONDS;
+        if (p <= 0.001 || p >= BEAT_TO) quiet = -1;
+    }
+    if (quiet < 0) {
+        hide_ring(global.idle);
+        return;
+    }
+    k = (quiet - Math.Int(quiet / IDLE_EVERY) * IDLE_EVERY) / IDLE_LIFE;
+    if (k > 1) {
+        hide_ring(global.idle);
+        return;
+    }
+    if (global.stopping) radius = IDLE_FAR - (IDLE_FAR - DOT_R) * ease_out(k);
+    else radius = DOT_R + (IDLE_FAR - DOT_R) * ease_out(k);
+    set_ring(global.idle, radius, 0.34 * Math.Sin(Math.Pi * k));
+}
+
+fun swell_dot(factor) {
+    p = global.dot_piece;
+    width = Math.Max(1, Math.Int(global.dot_width * factor));
+    height = Math.Max(1, Math.Int(global.dot_height * factor));
+    p.sprite.SetImage(p.image.Scale(width, height));
+    p.sprite.SetPosition(p.x - (width - global.dot_width) / 2, p.y - (height - global.dot_height) / 2, p.z);
+}
+
+dot_swollen = 0;
+
+fun refresh() {
+    local.i = 0;
+    global.frame++;
+    seconds = global.frame / RATE;
+    p = global.progress;
+    if (global.stopping) p = clamp01(seconds / SHUTDOWN_SECONDS);
+
+    while (global.next_beat <= global.beats && p >= beat_at(global.next_beat)) {
+        global.beat_time[global.next_beat] = seconds;
+        global.next_beat++;
+    }
+
+    t = seconds;
+    if (global.stopping) t = REVEAL_END * (1 - clamp01(seconds / STOP_LOGO_SECONDS));
+    reveal(t, seconds);
+
+    if (global.frame - Math.Int(global.frame / RING_EVERY) * RING_EVERY == 0) {
+        used = beat_rings(seconds);
+        for (i = used; i < RINGS; i++)
+            hide_ring(global.ring[i]);
+        idle_ring(seconds, p);
+    }
+
+    if (global.stopping && global.next_beat > global.beats) {
+        took = seconds - global.beat_time[global.beats] - STOP_SWELL_AFTER;
+        if (took > 0 && took < STOP_SWELL) {
+            swell_dot(1 + 0.7 * Math.Sin(Math.Pi * took / STOP_SWELL));
+            global.dot_swollen = 1;
+        } else if (global.dot_swollen) {
+            swell_dot(1);
+            global.dot_swollen = 0;
+        }
+    }
+}
+
+# No text is shown, but a question the boot asks must not wait unseen: it is shown
+# in white under the logos, with a dot for each letter typed.
+prompt_sprite = Sprite();
+answer_sprite = Sprite();
+
+fun say(sprite, text, y) {
+    image = Image.Text(text, 1, 1, 1);
+    sprite.SetImage(image);
+    sprite.SetPosition(Window.GetX() + (global.screen_width - image.GetWidth()) / 2,
+                       Window.GetY() + global.screen_height * y, 40);
+    sprite.SetOpacity(1);
+}
+
+fun on_password(prompt, bullets) {
+    local.i = 0;
+    stars = "";
+    for (i = 0; i < bullets; i++)
+        stars += "*";
+    say(global.prompt_sprite, prompt, 0.90);
+    say(global.answer_sprite, stars, 0.94);
+}
+
+fun on_question(prompt, entry) {
+    say(global.prompt_sprite, prompt, 0.90);
+    say(global.answer_sprite, entry, 0.94);
+}
+
+fun on_normal() {
+    global.prompt_sprite.SetOpacity(0);
+    global.answer_sprite.SetOpacity(0);
+}
+
+Plymouth.SetRefreshFunction(refresh);
+Plymouth.SetBootProgressFunction(on_progress);
+Plymouth.SetDisplayPasswordFunction(on_password);
+Plymouth.SetDisplayQuestionFunction(on_question);
+Plymouth.SetDisplayNormalFunction(on_normal);

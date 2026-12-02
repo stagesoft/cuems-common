@@ -84,6 +84,8 @@ ProtectSystem=full
 ProtectHome=read-only
 ReadWritePaths=/var/lib/cuems
 RuntimeDirectory=cuems
+# Other services keep files there too (rtpmidid.ini, hostapd.conf).
+RuntimeDirectoryPreserve=yes
 
 [Install]
 WantedBy=cuems-node.target

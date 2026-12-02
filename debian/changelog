@@ -1,3 +1,25 @@
+cuems-common (1.3.0-28) bookworm; urgency=medium
+
+  * Base image: a box written from the image gets its own identity at first
+    boot and boots nothing else until it has one (seed file, TPM identity for
+    the operator, one TLS certificate helper).
+  * cuems-set-role makes a box a controller or a node (reversible); one rule
+    for the controller address used by log upload and the time source.
+  * cuems-platform detect/apply/check with a profile per platform (N97, N100
+    compatibility, FP530 and others): ports and the analog card found by rule.
+  * Boot screen: the FormitGo letters at boot and shutdown, a quiet boot (no
+    GRUB or driver text before the compositor), the GRUB picture, and a menu
+    reached with Shift or Esc (cuems-grub-quiet runs after every update-grub).
+  * Public names: the controller's Wi-Fi SSID is FormitGo or FormitGo-<cluster>
+    (ssid= in cluster.conf wins) and never contains "cuems"; the GRUB recovery
+    entry and the TLS certificate say FormitGo.
+  * Hardening: sshd allows the jump to the nodes only, net.ipv4.ip_forward = 0.
+  * JACK defaults shipped; a box without a screen or a USB interface starts.
+  * Depends: tpm2-tools, bridge-utils.
+  * The build never runs the workspace Makefile from debhelper.
+
+ -- Ion Reguera <ion@stagelab.coop>  Wed, 02 Dec 2026 18:00:00 +0100
+
 cuems-common (1.3.0-27) bookworm; urgency=medium
 
   * Project exports are created, served and cleaned (1amfwm7kana): the folder

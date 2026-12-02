@@ -1,0 +1,36 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Stagelab Coop SCCL
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileContributor: Ion Reguera <ion@stagelab.coop>
+#
+# 09_cuems_esc_menu — on a box with the boot screen GRUB shows its picture for two
+# seconds and goes on booting. Holding Shift from power-on, or one Esc in those two
+# seconds, brings the menu (and with it the recovery entry) and waits there.
+# Shift first: it needs no timing (it depends on the firmware reporting the key: seen to
+# work on the N97; on a new model Esc is the fallback), and a second Esc inside the menu closes it and
+# drops to the "grub>" prompt (seen on a box, 2026-12-02), which tapping Esc invites.
+#
+# Why not GRUB_TIMEOUT_STYLE=hidden: with it this GRUB gives no key at all (seen on a box,
+# 2026-12-02: Esc fell to the "grub>" prompt and "normal" only went on booting). GRUB's
+# `sleep --interruptible` ends on Esc, and that works everywhere.
+#
+# Runs after 00_header (which sets the timeout and the picture) and before the entries.
+# Says nothing unless "splash" is on the kernel line, which is how the image recipe turns
+# the boot screen on. Every path exits 0: this runs under `set -e` from grub-mkconfig, and
+# a failure here would stop every future update-grub on the host.
+case " ${GRUB_CMDLINE_LINUX_DEFAULT:-} " in
+    *" splash "*) ;;
+    *) exit 0 ;;
+esac
+cat <<'GRUB'
+if keystatus --shift ; then
+  set timeout_style=menu
+  set timeout=-1
+elif sleep --interruptible 2 ; then
+  set timeout=0
+else
+  set timeout_style=menu
+  set timeout=-1
+fi
+GRUB
+exit 0

@@ -1,0 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Stagelab Coop SCCL
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileContributor: Ion Reguera <ion@stagelab.coop>
+// A GRUB upgrade regenerates grub.cfg in its own postinst, with the "Loading Linux" lines
+// that a box with the boot screen does not show. The helper does nothing elsewhere.
+DPkg::Post-Invoke { "[ -x /usr/lib/cuems/bin/cuems-grub-quiet ] && /usr/lib/cuems/bin/cuems-grub-quiet || true"; };

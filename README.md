@@ -167,9 +167,9 @@ These units are `WantedBy=cuems-node.target` and start on every machine.
 |---|---|---|---|
 | `cuems-hdmi-audio-map.service` | oneshot | root | Reads DRM connector-to-CRTC assignments via ioctl, maps each CRTC pipe to its HDA HDMI ALSA device (`hw:PCH,{3,7,8}`), and writes `/etc/asound.conf`. Runs before `jackd-cuems`. |
 | `jackd-cuems.service` | simple | cuems (group audio) | JACK Audio Connection Kit server. Reads daemon arguments from `/etc/default/jack`. Runs with `FIFO` CPU scheduler at priority 10 and unlimited `MEMLOCK` / `RTPRIO`. |
-| `jack-alsa-bridges.service` | simple | cuems (group audio) | Waits for JACK to be ready, restores USB audio mixer state via `alsactl`, then starts `zita-j2a` to bridge `hw:HID,0` (USB audio) into JACK as the `usb_audio` client. On start-up connects `0_mixer:output_7/8` to `usb_audio:playback_1/2`. |
+| `jack-alsa-bridges.service` | simple | cuems (group audio) | Skipped, not failed, when the `HID` USB audio card is absent. Otherwise waits for JACK to be ready, restores USB audio mixer state via `alsactl`, then starts `zita-j2a` to bridge `hw:HID,0` (USB audio) into JACK as the `usb_audio` client. On start-up connects `0_mixer:output_7/8` to `usb_audio:playback_1/2`. |
 | `cuems-nodeconf.service` | notify | root | Runs as root because it writes to `/etc/network/interfaces`, `/etc/avahi/services/`, and controls other systemd units via D-Bus. Signals readiness to systemd via `sd_notify`. |
-| `cuems-node-engine.service` | simple | cuems | Main playback dispatcher. Requires the full JACK stack (`jackd-cuems` + `jack-alsa-bridges`). `ExecStartPre` kills orphaned player processes from a prior run; `ExecStopPost` repeats that cleanup. Uses `LD_LIBRARY_PATH` to locate the rtmidi native library. |
+| `cuems-node-engine.service` | simple | cuems | Main playback dispatcher. Requires `jackd-cuems`; ordered after `jack-alsa-bridges`, which it does not require. `ExecStartPre` kills orphaned player processes from a prior run; `ExecStopPost` repeats that cleanup. Uses `LD_LIBRARY_PATH` to locate the rtmidi native library. |
 | `cuems-videocomposer.service` | simple | cuems (groups video, render, audio) | Multi-layer video compositor. `ExecStartPre` runs `cuems-extract-video-latency` to write `/run/cuems/videocomposer.env`; the ExecStart line sources `$OUTPUT_LATENCY_FLAG` from that file and `$OPERATOR_FLAGS` from `/etc/cuems/videocomposer-flags.env`. `PrivateDevices=no` is required for DRI/DRM access. |
 | `cuems-gradient-motiond.service` | simple | cuems (group audio) | Fade/gradient motion engine. Connects to the NNG publish-subscribe hub on `tcp://controller.local:9093`. Requires Avahi for mDNS resolution of `controller.local`. |
 | `olad.service` | simple | olad | OLA (Open Lighting Architecture) daemon for DMX output. Runs as the `olad` system user with `dialout` and `plugdev` supplementary groups for USB DMX devices. Config dir: `/etc/ola`. |
@@ -209,6 +209,8 @@ Pipewire, pipewire-pulse, and wireplumber are **masked system-wide** via `/etc/s
 |---|---|---|
 | `cuems-config-node` | Python 3 | Reads the MAC address of `ethernet0` and generates a new UUID. In `test` mode writes modified files to the current directory for inspection; in `write` mode applies them to the system. Files modified: `/etc/cuems/settings.xml` (mac + uuid elements), `/usr/share/cuems/cuems.service.{firstrun,master,slave}` (uuid TXT records), `/etc/avahi/avahi-daemon.conf` (host-name, IPv4/IPv6 flags, deny-interfaces), `/etc/hostname`, `/etc/hosts`. |
 | `cuems-hdmi-audio-map` | Python 3 | Detects the runtime DRM connector → GPU CRTC → ALSA device mapping via direct DRM ioctls on `/dev/dri/card0`. Generates a three-slot `multi_hdmi` PCM definition in `/etc/asound.conf` so JACK always uses a stable 6-channel device regardless of boot-time connector assignment. Accepts `--dry-run` / `-n` to print the config without writing it. |
+| `cuems-platform {detect\|apply [--dry-run]\|check}` | Python 3 | The hardware settings of this box from its platform profile: kernel parameters, port names, ALSA card numbers and the `Analog` id, GPU pin; `check` also compares firmware and the BIOS settings Linux can see. Run by an operator or the first boot, never by a package script; takes effect at the next reboot; refuses with a project loaded. See `docs/platform-profiles.md`. |
+| `cuems-set-role {controller\|node ADDRESS}` | Python 3 | Makes the box a controller or a node: role flags, units (the controller engine is masked on a node; `cuems-nodeconf` is not touched), network file, `controller.local`, Avahi record, own map entry, name. Starts nothing: reboot to apply. Refuses with a project loaded. See `docs/set-role.md`. |
 | `cuems-ola-profile` | bash | Enables OLA DMX hardware profiles by toggling `/etc/ola/*.conf` files and restarting `olad`. Profiles: `pro` (Enttec USB Pro / DMXking), `opendmx` (Enttec Open DMX, FTDI-based), `artnet` (network-only), `sacn` (network-only). Handles the `ftdi_sio` kernel module blacklist required by the `opendmx` profile. After applying, lists enabled plugins with supported hardware models. |
 | `cuems-healthcheck` | bash | Polls `systemctl is-active` for the core CUEMS services, checks disk usage against a 90 % threshold, and logs results to `/var/log/cuems-health.log`. Exits 0 when all checks pass, 1 when any check fails. |
 | `cuems-cluster-poweroff` | bash | Orderly cluster power-off, run as the `ExecStop=` of `cuems-cluster-poweroff.service` so it fires during a poweroff transition (power button via logind, or `systemctl poweroff`). Projectors off over PJLink → cluster node(s) off over SSH → wait until really down → hand back to systemd. Drives the installed `cuems-power-bridge` library, so it duplicates no protocol logic and honours that host's `power-bridge.conf`. Skips on a reboot, self-excludes this host from the node list, and is idempotent. Gated by `enabled=` in `/etc/cuems/cluster-poweroff.conf` (ships `false`). Replaced the retired `cuems-stop`. |
@@ -222,6 +224,9 @@ Pipewire, pipewire-pulse, and wireplumber are **masked system-wide** via `/etc/s
 | `check-ip.sh [ap\|dhcpd\|hostapd]` | ExecCondition of `cuems-wifi.service`, `isc-dhcp-server.service`, `hostapd.service` | The three gates of the AP. Returns 0 (proceed), 1 (skip quietly) or 255 (`/etc/cuems/ap.conf` missing: the unit fails). |
 | `cuems-ap-path {up\|down\|release-wifi}` | `cuems-wifi.service` ExecStartPost / ExecStop, `hostapd.service` ExecStopPost | Moves the gateway address between bond0 and wifi0; re-enslaves wifi0 to the bond after the AP stops. |
 | `cuems-net-guard` | `cuems-net-guard.service` | One pass of the network guard. |
+| `cuems-firstboot` | `cuems-firstboot.service`, only on an armed box | Gives a box written from the base image its identity: keys, uuid, hostname, platform settings, certificate, root partition. See `docs/first-boot.md`. |
+| `cuems-firstboot-rescue` | `cuems-firstboot-rescue.service`, when the first boot fails | DHCP client on every wired port, SSH, console message. |
+| `cuems-make-tls-cert` | `postinst`, `cuems-firstboot` | Makes the self-signed web certificate when there is none. |
 | `cuems-dhcp-probe [IFACE]` | `cuems-net-guard` | Sends `DHCPDISCOVER` only. Exit 0 offer, 2 none, 1 error. Takes no lease. |
 | `cuems-bond0-dhclient {status\|start\|stop\|restart\|active-for}` | `cuems-net-guard`, `cuems-net-mode` | The DHCP client of bond0 outside `ifup`/`ifdown`. |
 | `wifi-auto.sh` | Manual / operator | Stops `isc-dhcp-server`, brings down the WiFi interface, then brings it up on the `wifi-out` profile for an external network connection. |
@@ -233,13 +238,13 @@ Pipewire, pipewire-pulse, and wireplumber are **masked system-wide** via `/etc/s
 | `/etc/cuems/settings.xml` | Per-node settings: UUID, MAC address, player latencies (`output_latency_ms` for video, audio, DMX). Authoritative source for `cuems-extract-video-latency`. |
 | `/etc/cuems/network_map.xml` | Cluster topology: one `CuemsNode` element per machine with uuid, mac, name, node_type, ip, port, online fields. Validated against `network_map.xsd` (namespace `https://stagelab.coop/cuems/`). |
 | `/etc/cuems/network_map.xsd` | XML Schema for `network_map.xml`. `NodeType` requires uuid, mac, name, node_type, ip, port, and online (BoolType: `True`/`False`). |
-| `/etc/default/jack` | JACK daemon arguments. Default: `-R -dalsa -dmulti_hdmi -r48000 -p512 -n3` (real-time, ALSA backend, `multi_hdmi` PCM, 48 kHz, 512-frame period, 3 periods). `multi_hdmi` is generated by `cuems-hdmi-audio-map`. |
+| `/etc/default/jack` | JACK daemon arguments of this box. Copied from `/usr/share/cuems/jack.default` only when missing (internal analog output, `-dhw:Analog,0`, 48 kHz, 512 frames, 3 periods); no upgrade changes it. Not a conffile. |
 | `/etc/cuems/videocomposer-flags.env` | Operator-tunable extra CLI flags for `cuems-videocomposer`. Set `OPERATOR_FLAGS=--verbose` or any supported flag. Do **not** set `--output-latency-ms` here — that value is managed via `settings.xml`. |
 | `/run/cuems/videocomposer.env` | Machine-generated by `cuems-extract-video-latency` on every `cuems-videocomposer.service` start. Contains `OUTPUT_LATENCY_FLAG=` (may be empty). Ephemeral (lives on tmpfs). |
 | `/etc/avahi/services/cuems.service` | Active Avahi service group. Announces `_cuems_nodeconf._tcp` on port 9000 and `_cuems_osc._tcp` on port 9090, both carrying `node_type` and `uuid` TXT records. Swapped between firstrun / master / slave templates by `cuems-config-node` or `cuems-nodeconf`. |
 | `/usr/share/cuems/cuems.service.{firstrun,master,slave}` | Avahi service group templates. Differ only in `node_type` TXT record. Updated by `cuems-config-node write` to embed the correct UUID. |
 | `/usr/share/cuems/interfaces.{master,node}` | Network interface templates. Master: bonded `bond0` over `ethernet0` + `wifi0` (active-backup, primary ethernet0) + link-local `ethernet1`. Node: bridged `bridge0` over `ethernet0` + `ethernet1` (link-local), static `wifi0` at `192.168.6.1/24`. |
-| `/etc/sysctl.d/99-cuems-performance.conf` | Kernel tuning: larger socket/dgram queues (`net.core.somaxconn`, `net.unix.max_dgram_qlen`), reduced swap pressure (`vm.swappiness=10`), CFS scheduling parameters for low-latency audio, `ip_forward=1` for the WiFi AP NAT path, high inotify watch limit. |
+| `/etc/sysctl.d/99-cuems-performance.conf` | Kernel tuning: larger socket/dgram queues (`net.core.somaxconn`, `net.unix.max_dgram_qlen`), reduced swap pressure (`vm.swappiness=10`), CFS scheduling parameters for low-latency audio, `ip_forward=0` (nothing in the package routes between interfaces), high inotify watch limit. |
 | `/etc/sudoers.d/99-cuems` | Minimal passwordless sudo for the `cuems` user: `systemctl reload avahi-daemon.service` and copying the three Avahi service templates to `/etc/avahi/services/cuems.service`. |
 | `/etc/modules-load.d/cuems-midi.conf` | Ensures `snd-seq` and `snd-seq-dummy` are loaded at boot so that `/dev/snd/seq` exists when `cuems-midiconnector` (rtmidi) starts. |
 | `/etc/tmpfiles.d/cuems-tmp.conf` | Creates `/tmp/cuems` at boot with mode `0775`, owned `stagelab:stagelab`, for NNG IPC sockets shared between services. |
@@ -470,7 +475,7 @@ Note: `cuems-stop` is now unambiguously the alias above. The `/usr/bin/cuems-sto
 | `CUEMS_CONF_PATH` | `cuems-videocomposer.service` env | `/etc/cuems/` | Override the directory containing `settings.xml`. Set via `systemctl edit cuems-videocomposer` if the installation uses a non-default config path. |
 | `OUTPUT_LATENCY_FLAG` | `cuems-videocomposer.service` | `""` (auto) | Generated by `cuems-extract-video-latency`. `--output-latency-ms N` when `settings.xml` has an integer, empty otherwise. |
 | `OPERATOR_FLAGS` | `cuems-videocomposer.service` | `""` | Operator-set extra flags (e.g. `--verbose`). Written to `/etc/cuems/videocomposer-flags.env`. |
-| `DAEMON_ARGS` | `jackd-cuems.service` | `-R -dalsa -dmulti_hdmi -r48000 -p512 -n3` | JACK daemon arguments. Edited in `/etc/default/jack`. |
+| `DAEMON_ARGS` | `jackd-cuems.service` | `-R -dalsa -dhw:Analog,0 -r48000 -p512 -n3` | JACK daemon arguments. Edited in `/etc/default/jack`. |
 | `DAEMON_CONF` | `hostapd.service` | `/etc/hostapd/hostapd.conf` | hostapd configuration file path. |
 
 ### Process Exit Codes
@@ -479,8 +484,8 @@ Note: `cuems-stop` is now unambiguously the alias above. The `/usr/bin/cuems-sto
 |---|---|---|
 | `cuems-healthcheck` | 0 | All service and disk checks passed |
 | `cuems-healthcheck` | 1 | One or more checks failed; see `/var/log/cuems-health.log` |
-| `cuems-hdmi-audio-map` | 0 | asound.conf written successfully |
-| `cuems-hdmi-audio-map` | 1 | No HDMI/DP audio outputs detected; asound.conf unchanged |
+| `cuems-hdmi-audio-map` | 0 | asound.conf written, or left unchanged because no HDMI/DP output (or no DRM device) was found |
+| `cuems-hdmi-audio-map` | 1 | An unexpected error (traceback in the journal) |
 | `cuems-ola-profile` | 0 | Profile applied and olad restarted |
 | `cuems-ola-profile` | 1 | Conflicting profiles or unknown profile name |
 | `check-ip.sh` | 0 | Gate open; the unit starts |

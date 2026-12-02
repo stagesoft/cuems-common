@@ -15,6 +15,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased] — development on `rc_1` / `main`
 
+### Base image work (not released, no version yet)
+
+- **Build:** `dpkg-buildpackage` no longer runs the workspace `Makefile`. Its `clean` step ran `make clean`, which removes git worktrees of other repositories.
+- **`net.ipv4.ip_forward = 0`.** An upgrade changes it at the next boot on every box whose sysctl file was not edited by hand. A site that needs forwarding sets it in a file under `/etc/sysctl.d/` that sorts after `99-cuems-performance.conf` (for example `99-zz-site-forwarding.conf`); an earlier name is overridden.
+- **SSH jump to the nodes:** `AllowTcpForwarding local` with `PermitOpen` for port 22 of `169.254.0.11`–`169.254.0.26` only (it was `no`). The node has to be named by that IP; a hostname is refused.
+- **Audio with nothing plugged:** `jack-alsa-bridges` is skipped when the `HID` card is absent; `cuems-node-engine` no longer requires it; `cuems-hdmi-audio-map` succeeds with no screen and `jackd-cuems` only `Wants=` it. A site drop-in that bridges a card other than `HID` must clear `ExecCondition=`. A USB card that is away for more than 5 s is not re-bridged by itself (before, retries covered about 50 s): `systemctl start jack-alsa-bridges`.
+- **JACK defaults:** `/usr/share/cuems/jack.default` (internal analog output) is copied to `/etc/default/jack` only when that file is missing.
+- **New: `cuems-platform {detect|apply|check}`** and platform profiles under `/usr/share/cuems/platform/`. No package script runs it: an upgrade changes no kernel line, port name or sound card id. `apply` is for the first boot and for an operator. No profile is accepted yet. On a box already in use, `apply` can swap the two wired ports (N97 on the packaged `.link` files) and leaves the analog card's saved mixer levels behind; it refuses while `/etc/default/jack` opens that card by its old id.
+- **Log upload and the time source of a node** take the controller's address as the engine does: `controller.local` first, unless it gives a loopback or unspecified address, then the controller's `<ip>` in `network_map.xml` (until now the map only). This changes at upgrade on installed nodes; a node whose map said `127.0.0.1` for the controller was uploading its logs to itself.
+- **New: `cuems-set-role {controller|node <address>}`** replaces the hand-made lists for making a box a node or a controller. Run by an operator only. It does not touch `cuems-nodeconf`, and switches the power bridge on only if it was the one to switch it off. A node needs cuems-engine 0.1.0rc4-1 or later (it warns), cannot be called `controller` (it refuses), and a name pinned in Avahi that does not follow the host name is kept by `--hostname`. On a node it masks `cuems-controller-engine.service`, so installing the engine package again prints enable/start warnings and starts no controller engine. See `docs/set-role.md`.
+- **New: the first boot** (`cuems-firstboot`, its target, rescue service and systemd generator) gives a box written from the base image its own identity. All of it is inert without `/var/lib/cuems/firstboot.armed`, which no package script creates: an upgrade changes nothing. See `docs/first-boot.md`.
+- **New: the boot and shutdown screen**, a Plymouth theme `formitgo` under `/usr/share/plymouth/themes/` (source `splash/formitgo/`). No package script selects it: an upgrade changes nothing. It needs the `plymouth` package and `splash` on the kernel line. Not yet run on a box.
+- **A box installed from zero:** the package makes `/opt/cuems_library` (owner `cuems`) when nothing is there; a library that exists, or a link, is not touched at upgrade. Without it the engines, the editor and the MIDI connector do not start. Not yet run on a box.
+- `rtpmidid` no longer claims `/run/cuems` as its runtime directory; the video composer keeps it when it stops. Both claimed it with different users, and the composer's first start failed. Not yet run on a box.
+- The first boot records the TPM identity in `/var/lib/cuems/tpm.json` (`tpm_ek`: sha256 of the RSA endorsement key's public key). A box whose TPM cannot be read still boots, with a warning in the report. Not yet run on a box.
+- The web certificate is made by `/usr/lib/cuems/bin/cuems-make-tls-cert`, used by the postinst and the first boot.
+- **Recommends:** `cloud-guest-utils`, `gdisk`.
+- **Depends:** `bridge-utils`, `tpm2-tools`.
+- `interfaces.node`: the off-subnet gateway and DNS of `bridge0` are gone.
+- Avahi templates carry the all-zero sentinel uuid. A procedure that replaced the old literal uuid in them has to replace the sentinel.
+- Public names: the GRUB recovery entry is `FormitGo Recovery (<kver>)`; a newly generated TLS certificate is `CN=formitgo.local, O=FormitGo` (existing certificates are kept). It no longer names `cuems.local`; the shipped vhosts still say `ServerName cuems.local`, so Apache logs a name warning on a new box. The kernel command line of the recovery entry, visible only when editing it, still names the masked unit.
+
 MTC-bias latency compensation completed for the video pipeline; audio stack hardened against Pipewire/Wireplumber interference; OLA DMX infrastructure packaged as first-class CUEMS services; all services migrated to the dedicated `cuems` system user with uniform security hardening.
 
 ### Added
