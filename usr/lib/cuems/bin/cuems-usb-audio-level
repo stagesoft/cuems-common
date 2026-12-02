@@ -5,7 +5,7 @@
 #
 # cuems-usb-audio-level <card id> — a USB audio interface just appeared, at boot
 # or on a re-plug: put every playback volume control it has at the fleet
-# standard and store it.
+# standard, turn its playback switches on (unmute) and store it.
 #
 # THE STANDARD is 80% ON ALSAMIXER'S SCALE, set with `amixer -M`, which uses the
 # same mapping as alsamixer (alsa-utils volume_mapping.c): for a control whose
@@ -26,8 +26,10 @@
 # script, through systemd-run, only when a USB sound card is added.
 #
 # WHAT IS SET: every simple mixer control of the card with a playback volume
-# (amixer capability pvolume), each to level_percent. Capture levels and mute
-# switches are left as they are. Where a device has two playback stages in
+# (amixer capability pvolume), each to level_percent, and every playback switch
+# (capability pswitch) turned on: a muted output is unmuted at every appearance,
+# as the level is. Capture levels and capture switches are left as they are.
+# Where a device has two playback stages in
 # series (the UMC204HD's channels and its USB master), each stage gets
 # level_percent; whether the UMC204HD firmware stacks them is not measured yet
 # (cuems-fleet docs/behringer-umc204hd.md section 6.1).
@@ -44,7 +46,7 @@
 #     runs this script is ordered After= it, and once startup is over the levels
 #     are read again and set again if something replayed an old value.
 #
-# EXIT: 0 = set and stored, nothing to set (no playback volume control), card
+# EXIT: 0 = set and stored, nothing to set (no playback control), card
 # skipped, or disabled; 1 = bad argument or config, the card never came, a
 # write or the store failed. Output goes to the journal of the transient unit
 # cuems-usb-audio-level-<udev seqnum>:
@@ -96,19 +98,22 @@ gate() {
 
 card_present() { grep -Eq "\[$CARD +\]" /proc/asound/cards; }
 
-# One simple control per line, in amixer's own form: 'Name',index
+# One simple control per line, in amixer's own form: 'Name',index. $1 is the
+# capability: pvolume (playback volume) or pswitch (playback switch).
 pcontrols() {
-    amixer -c "$CARD" scontents 2>/dev/null | awk '
+    amixer -c "$CARD" scontents 2>/dev/null | awk -v cap="$1" '
         /^Simple mixer control / { name = substr($0, 22); next }
-        /^  Capabilities:/ && / pvolume/ { print name }'
+        /^  Capabilities:/ { n = split($0, w, /[ :]+/); for (i = 1; i <= n; i++) if (w[i] == cap) { print name; break } }'
 }
 
-# The raw playback values of every control, for the check after startup.
+# The playback values and switch states of every control, for the check after
+# startup (capture lines are left out).
 snapshot() {
     local c
-    for c in "${ctls[@]}"; do
+    for c in "${ctls[@]}" "${sws[@]}"; do
         printf '%s=' "$c"
-        amixer -c "$CARD" sget "$c" 2>/dev/null | grep -o 'Playback [0-9]*' | tr '\n' ' '
+        amixer -c "$CARD" sget "$c" 2>/dev/null | grep 'Playback' \
+            | grep -oE 'Playback [0-9]+|\[(on|off)\]' | tr '\n' ' '
         printf '; '
     done
 }
@@ -124,6 +129,14 @@ set_all() {  # sets every control, logs each; returns 1 if one failed
             ok=1
         fi
     done
+    for c in "${sws[@]}"; do
+        if amixer -c "$CARD" sset "$c" playback unmute >/dev/null 2>&1; then
+            log "$c: unmuted"
+        else
+            log "$c: FAILED to unmute"
+            ok=1
+        fi
+    done
     return "$ok"
 }
 
@@ -133,7 +146,7 @@ flock 9
 
 read_conf
 gate
-log "USB card $CARD appeared: playback volume to ${level_percent}% (alsamixer scale)"
+log "USB card $CARD appeared: playback volume to ${level_percent}% (alsamixer scale), playback unmuted"
 
 for _ in $(seq 1 40); do card_present && break; sleep 0.5; done
 card_present || { log "card $CARD not in /proc/asound/cards: nothing set"; exit 1; }
@@ -146,13 +159,15 @@ for _ in $(seq 1 20); do pgrep -x alsactl >/dev/null || break; sleep 0.5; done
 # Controls can show up a moment after the card; a device with none (a hardware
 # knob only) is normal.
 ctls=()
+sws=()
 for _ in $(seq 1 10); do
-    mapfile -t ctls < <(pcontrols)
-    [ "${#ctls[@]}" -gt 0 ] && break
+    mapfile -t ctls < <(pcontrols pvolume)
+    mapfile -t sws < <(pcontrols pswitch)
+    [ "$((${#ctls[@]} + ${#sws[@]}))" -gt 0 ] && break
     sleep 1
 done
-if [ "${#ctls[@]}" -eq 0 ]; then
-    log "$CARD has no playback volume control (level set on the device itself): nothing to set"
+if [ "$((${#ctls[@]} + ${#sws[@]}))" -eq 0 ]; then
+    log "$CARD has no playback volume control or switch (level set on the device itself): nothing to set"
     exit 0
 fi
 
@@ -172,7 +187,7 @@ now=$(snapshot)
 if [ "$now" = "$want" ]; then
     log "after startup: unchanged ($now)"
 else
-    log "after startup: found $now, setting ${level_percent}% again"
+    log "after startup: found $now, setting ${level_percent}% and unmuting again"
     if set_all && alsactl store "$CARD"; then
         log "set again and stored"
     else

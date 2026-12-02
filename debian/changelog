@@ -7,9 +7,15 @@ cuems-common (1.3.0-31) bookworm; urgency=medium
     stored level and /etc/cuems/usb-audio-level.conf (level_percent,
     enabled=false, skip_cards). The volume is now owned by alsa-restore and
     cuems-usb-audio-level only, both as root.
+  * cuems-usb-audio-level also turns the card's playback switches on
+    (unmute), as the bridge's fallback did for the dongle: a muted output is
+    unmuted at every boot and re-plug, like the level. Capture switches are
+    not touched (1amfwm7md59).
   * UPGRADE NOTE: on a box with the dongle and the default config nothing
-    changes (80%). A box with enabled=false or the dongle in skip_cards and
-    no stored state keeps the dongle's own power-on level (1amfwm7md59).
+    changes (80%, unmuted). A box with enabled=false or the dongle in
+    skip_cards and no stored state keeps the dongle's own power-on level and
+    mute. An output muted on purpose comes back unmuted at the next boot or
+    re-plug: use skip_cards for that card (1amfwm7md59).
 
  -- Ion Reguera <ion@stagelab.coop>  Wed, 02 Dec 2026 19:28:38 +0100
 
