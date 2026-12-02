@@ -14,7 +14,19 @@ key=${CUEMS_TLS_KEY:-/etc/ssl/private/apache-selfsigned.key}
 name=formitgo.local
 alias=controller.local
 
-[ -f "$cert" ] && [ -f "$key" ] && exit 0
+# An existing certificate is kept, except one that still names the product
+# (CN=cuems.local or O=CUEMS: the old clone image and packages made those). A
+# client can see it, so it is made again, and the old pair is kept beside it.
+if [ -f "$cert" ] && [ -f "$key" ]; then
+    subject=$(openssl x509 -noout -subject -in "$cert" 2>/dev/null || true)
+    case "$subject" in
+        *'O = CUEMS'*|*'O=CUEMS'*|*'CN = cuems.local'*|*'CN=cuems.local'*) ;;
+        *) exit 0 ;;
+    esac
+    cp -p "$cert" "$cert.pre-formitgo"
+    cp -p "$key" "$key.pre-formitgo"
+    rm -f "$cert" "$key"
+fi
 
 command -v openssl >/dev/null 2>&1 || {
     echo "cuems-make-tls-cert: openssl not found" >&2
