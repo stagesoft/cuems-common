@@ -1,3 +1,35 @@
+cuems-common (1.3.0-30) bookworm; urgency=medium
+
+  * USB audio interfaces get the fleet output level by themselves (1amfwm7md59):
+    a udev rule runs cuems-usb-audio-level whenever a USB sound card appears
+    (boot or re-plug, after alsa-restore); it sets every playback volume
+    control of the card to 80% on alsamixer's scale (amixer -M) and stores it.
+    Behringer UMC204HD: raw 121 = -6 dB; CSCTEK HID dongle: about -13.1 dB;
+    a card with no volume control (Alesis iO|2) is left alone. Settings in
+    /etc/cuems/usb-audio-level.conf (conffile): enabled, level_percent,
+    skip_cards. Installing or upgrading sets nothing.
+  * jack-alsa-bridges: the fallback used only when the CSCTEK dongle has no
+    stored state is the same 80% on alsamixer's scale (it was linear 95%,
+    -10.8 dB) (1amfwm7md59).
+  * Depends: alsa-utils (1amfwm7md59).
+  * UPGRADE NOTE: the level changes at the box's next boot or re-plug, not at
+    install. A UMC204HD left at 0 dB (raw 127) becomes 6 dB quieter; the
+    CSCTEK dongle becomes 2.3 dB quieter (-10.8 -> -13.1 dB). Listen to the
+    output after that boot (1amfwm7md59).
+  * UPGRADE NOTE: a box with a USB mixer used as its interface (Midas MR18,
+    Behringer XR18): their controls were never read. Before upgrading, run
+    `amixer -c <card id> scontents`; if it lists playback volume controls, put
+    the card id (MR18, XR18) in skip_cards, or accept 80% (1amfwm7md59).
+  * UPGRADE NOTE: lleida-diposit and granadella carry a site copy of this pin
+    from cuems-fleet contrib. On granadella remove
+    /etc/udev/rules.d/90-formitgo-umc-level.rules and
+    /usr/local/sbin/formitgo-umc-level. On lleida-diposit keep
+    /etc/udev/rules.d/90-formitgo-umc.rules and
+    /usr/local/sbin/formitgo-umc-ready (they also start JACK when the UMC
+    arrives after boot); both set the same 121, so they agree (1amfwm7md59).
+
+ -- Ion Reguera <ion@stagelab.coop>  Wed, 02 Dec 2026 19:10:54 +0100
+
 cuems-common (1.3.0-29) bookworm; urgency=medium
 
   * The web server's name is formitgo.local (aliases controller.local and
