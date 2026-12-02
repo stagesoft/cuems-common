@@ -3,9 +3,12 @@
 # SPDX-FileContributor: Ion Reguera <ion@stagelab.coop>
 # MADE by splash/formitgo/make-theme.py: change formitgo.script.in there.
 # ---
-# Starting: FormitGo is assembled as the boot goes on and rings leave the
-# Stagelab dot in beats. Stopping: it comes apart and the rings come back to the
-# dot. When nothing moves for a while, one soft ring now and then.
+# Starting: the Stagelab logo is revealed letter by letter, then FormitGo piece by
+# piece and letter by letter, each in about two seconds and by TIME, not by progress:
+# a short boot shows them being revealed, a long one shows the waves, which leave the
+# Stagelab dot in beats as the boot goes on. Stopping: the same reveal run backwards,
+# and the rings come back to the dot. When nothing moves for a while, one soft ring
+# now and then. (Ion, 2026-12-01)
 
 level_5 = [];
 level_8 = [];
@@ -13,6 +16,10 @@ ring_base = [];
 ring_upto = [];
 arc_x = [];
 arc_y = [];
+sl_x = [];
+sl_y = [];
+wm_x = [];
+wm_y = [];
 PLACE_FLOOR_X = 796;
 PLACE_FLOOR_Y = 501;
 PLACE_SQ_X = 866;
@@ -25,12 +32,42 @@ PLACE_L_X = 834;
 PLACE_L_Y = 105;
 PLACE_R_X = 957;
 PLACE_R_Y = 105;
-PLACE_WORD_X = 731;
-PLACE_WORD_Y = 619;
-PLACE_STAGELAB_X = 721;
-PLACE_STAGELAB_Y = 869;
 PLACE_DOT_X = 762;
 PLACE_DOT_Y = 873;
+SL_COUNT = 8;
+sl_x[0] = 721;
+sl_y[0] = 869;
+sl_x[1] = 789;
+sl_y[1] = 877;
+sl_x[2] = 836;
+sl_y[2] = 892;
+sl_x[3] = 899;
+sl_y[3] = 892;
+sl_x[4] = 970;
+sl_y[4] = 892;
+sl_x[5] = 1042;
+sl_y[5] = 869;
+sl_x[6] = 1069;
+sl_y[6] = 892;
+sl_x[7] = 1136;
+sl_y[7] = 869;
+WM_COUNT = 8;
+wm_x[0] = 731;
+wm_y[0] = 619;
+wm_x[1] = 774;
+wm_y[1] = 640;
+wm_x[2] = 833;
+wm_y[2] = 640;
+wm_x[3] = 877;
+wm_y[3] = 640;
+wm_x[4] = 952;
+wm_y[4] = 619;
+wm_x[5] = 986;
+wm_y[5] = 628;
+wm_x[6] = 1034;
+wm_y[6] = 640;
+wm_x[7] = 1092;
+wm_y[7] = 640;
 DOT_X = 771.90;
 DOT_Y = 882.80;
 DOT_R = 6.4182;          # on the stage
@@ -431,9 +468,24 @@ level_8[8] = 6.418;
 RATE = 50;                       # frames a second
 BEAT_FROM = 0.06;
 BEAT_TO = 0.955;
-SHUTDOWN_SECONDS = 4;            # Plymouth gives no progress when stopping
+SHUTDOWN_SECONDS = 1.7;          # Plymouth gives no progress when stopping; a box takes 2.2 to 2.5 s
+STOP_BEAT_TO = 0.8;              # the last beat of a shutdown, of SHUTDOWN_SECONDS
+STOP_LIFE = 0.75;                # a ring coming back to the dot, and the last one
+STOP_LAST_LIFE = 0.9;
+STOP_SWELL_AFTER = 0.5;          # the dot swells once, as it takes the last rings
+STOP_SWELL = 0.4;
+STOP_LOGO_SECONDS = 1.8;         # both logos come apart in this
 STILL_SECONDS = 1.2;
-STOP_WAIT_AFTER = 2.2;           # after the last beat of a shutdown: its rings are gone
+STOP_WAIT_AFTER = 1.1;           # after the last beat of a shutdown: its rings are gone
+# The reveal, in seconds from the start: Stagelab first, FormitGo from a second on.
+STAGELAB_AT = 0;
+STAGELAB_SPAN = 2.0;
+FORMITGO_AT = 1.0;
+FORMITGO_SPAN = 2.0;
+REVEAL_END = 3.0;
+LETTER_FADE = 0.5;
+PIECE_FADE = 0.4;
+DOT_FADE = 0.4;
 IDLE_EVERY = 2.6;
 IDLE_LIFE = 2.1;
 IDLE_FAR = 150;
@@ -447,6 +499,10 @@ if (mode == "reboot") stopping = 1;
 
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
+
+# CAREFUL in every function: assigning to a name that also exists outside it writes
+# THAT one (loop counters such as k, i and s do exist outside). A function that wants
+# its own says local.name = ... first. A loop that never ended stopped the boot.
 
 # the pictures are made for 1920x1080: fitted into the screen, centred
 screen_width = Window.GetWidth();
@@ -466,6 +522,8 @@ fun fitted(name) {
 
 fun piece(name, x, y, z) {
     p = [];
+    p.shown_opacity = -1;
+    p.shown_lift = 0;
     p.image = fitted(name);
     p.sprite = Sprite(p.image);
     p.x = left + x * fit;
@@ -477,6 +535,9 @@ fun piece(name, x, y, z) {
 }
 
 fun show(p, opacity, lift) {
+    if (p.shown_opacity == opacity && p.shown_lift == lift) return;
+    p.shown_opacity = opacity;
+    p.shown_lift = lift;
     p.sprite.SetPosition(p.x, p.y + lift * unit, p.z);
     p.sprite.SetOpacity(opacity);
 }
@@ -487,11 +548,14 @@ c1_piece = piece("c1", PLACE_C1_X, PLACE_C1_Y, 22);
 c2_piece = piece("c2", PLACE_C2_X, PLACE_C2_Y, 23);
 l_piece = piece("l", PLACE_L_X, PLACE_L_Y, 24);
 r_piece = piece("r", PLACE_R_X, PLACE_R_Y, 25);
-word_piece = piece("word", PLACE_WORD_X, PLACE_WORD_Y, 26);
-stagelab_piece = piece("stagelab", PLACE_STAGELAB_X, PLACE_STAGELAB_Y, 27);
+# the wordmarks, a picture per letter, left to right
+wm_piece = [];
+for (k = 0; k < WM_COUNT; k++)
+    wm_piece[k] = piece("wm-" + k, wm_x[k], wm_y[k], 26);
+sl_piece = [];
+for (k = 0; k < SL_COUNT; k++)
+    sl_piece[k] = piece("sl-" + k, sl_x[k], sl_y[k], 27);
 dot_piece = piece("dot", PLACE_DOT_X, PLACE_DOT_Y, 28);
-stagelab_piece.sprite.SetOpacity(1);
-dot_piece.sprite.SetOpacity(1);
 dot_width = dot_piece.image.GetWidth();
 dot_height = dot_piece.image.GetHeight();
 
@@ -504,6 +568,7 @@ for (s = 0; s < RING_SETS; s++)
         arc_image[s * ARCS + k] = Image("arc-" + s + "-" + k + ".png");
 
 fun new_ring(z) {
+    local.k = 0;
     made = [];
     made.sprites = [];
     made.seen = [];
@@ -524,6 +589,7 @@ for (i = 0; i < RINGS; i++)
 idle = new_ring(6);
 
 fun hide_ring(which) {
+    local.k = 0;
     if (!which.shown) return;
     for (k = 0; k < ARCS; k++)
         which.sprites[k].SetOpacity(0);
@@ -532,6 +598,7 @@ fun hide_ring(which) {
 
 # the arcs at this size; those that fall outside the screen are not scaled
 fun scale_ring(which, pixels) {
+    local.s = 0; local.k = 0;
     for (s = 0; s < RING_SETS - 1; s++)
         if (pixels <= global.ring_upto[s]) break;
     scale = pixels / global.ring_base[s];
@@ -560,6 +627,7 @@ fun scale_ring(which, pixels) {
 
 # radius on the stage
 fun set_ring(which, radius, opacity) {
+    local.k = 0;
     pixels = radius * unit;
     # none beyond the farthest corner from the dot, nor one too faint to see
     if (opacity < 0.012 || pixels > 1480 * fit || pixels < 2) {
@@ -574,6 +642,8 @@ fun set_ring(which, radius, opacity) {
     which.shown = 1;
 }
 
+if (stopping) dot_piece.sprite.SetOpacity(1);
+
 fun clamp01(x) { return Math.Clamp(x, 0, 1); }
 fun part(x, a, b) { return clamp01((x - a) / (b - a)); }
 fun ease_out(t) { u = 1 - t; return 1 - u * u * u; }
@@ -583,7 +653,8 @@ fun ease_in_out(t) {
     return 1 - u * u * u / 2;
 }
 fun flick(q, a) {
-    k = part(q, a, a + 0.06);
+    local.k = 0;
+    k = part(q, a, a + 0.12);
     if (k <= 0) return 0;
     if (k < 0.35) return 0.9;
     if (k < 0.6) return 0.25;
@@ -594,6 +665,10 @@ progress = 0;
 frame = 0;
 beats = 8;
 beats_chosen = 0;
+if (stopping) {
+    beats = 5;
+    beats_chosen = 1;
+}
 beat_time = [];
 next_beat = 1;
 still_progress = -1;
@@ -615,29 +690,48 @@ fun level_of(i) {
     return global.level_8[i];
 }
 
-fun beat_at(i) { return BEAT_FROM + (i - 1) * (BEAT_TO - BEAT_FROM) / (global.beats - 1); }
-
-fun assemble(q, seconds) {
-    alive = 1;
-    if (q < 0.86) alive = 0.82 + 0.18 * Math.Sin(seconds / 0.38);
-    k = ease_out(part(q, 0, 0.12));
-    show(global.floor_piece, k, 6 * (1 - k));
-    solid(global.sq_piece, q, 0.15, 0.28, alive);
-    solid(global.c1_piece, q, 0.30, 0.43, alive);
-    solid(global.c2_piece, q, 0.45, 0.58, alive);
-    show(global.l_piece, flick(q, 0.64), 0);
-    show(global.r_piece, flick(q, 0.70), 0);
-    show(global.word_piece, ease_out(part(q, 0.74, 0.84)), 0);
+fun beat_at(i) {
+    to = BEAT_TO;
+    if (global.stopping) to = STOP_BEAT_TO;
+    return BEAT_FROM + (i - 1) * (to - BEAT_FROM) / (global.beats - 1);
 }
 
-fun solid(p, q, a, b, alive) {
-    k = ease_out(part(q, a, b));
-    if (q >= b) show(p, k * alive, -9 * (1 - k));
-    else show(p, k, -9 * (1 - k));
+# one piece or letter appears at `at` (seconds into the reveal) and takes `fade`
+fun appear(p, t, at, fade, lift_from, alive) {
+    local.k = 0;
+    k = ease_out(part(t, at, at + fade));
+    show(p, k * alive, lift_from * (1 - k));
+}
+
+# The whole reveal at time t (seconds into it), for starting and, run backwards,
+# for stopping. `seconds` is the real time, only for the pieces' breathing.
+fun reveal(t, seconds) {
+    local.k = 0;
+    alive = 1;
+    if (!global.stopping && global.progress < 0.86) alive = 0.82 + 0.18 * Math.Sin(seconds / 0.38);
+    if (!global.stopping) show(global.dot_piece, ease_out(part(t, 0, DOT_FADE)), 0);
+
+    step = (STAGELAB_SPAN - LETTER_FADE) / (SL_COUNT - 1);
+    for (k = 0; k < SL_COUNT; k++)
+        appear(global.sl_piece[k], t, STAGELAB_AT + k * step, LETTER_FADE, 4, 1);
+
+    # FormitGo: the floor, the square, the two circles, the two strokes, then the letters
+    items = 6 + WM_COUNT;
+    step = (FORMITGO_SPAN - PIECE_FADE) / (items - 1);
+    at = FORMITGO_AT;
+    appear(global.floor_piece, t, at, PIECE_FADE, 6, 1);
+    appear(global.sq_piece, t, at + step, PIECE_FADE, -9, alive);
+    appear(global.c1_piece, t, at + 2 * step, PIECE_FADE, -9, alive);
+    appear(global.c2_piece, t, at + 3 * step, PIECE_FADE, -9, alive);
+    show(global.l_piece, flick(t, at + 4 * step), 0);
+    show(global.r_piece, flick(t, at + 5 * step), 0);
+    for (k = 0; k < WM_COUNT; k++)
+        appear(global.wm_piece[k], t, at + (6 + k) * step, PIECE_FADE, 4, 1);
 }
 
 # the rings of the beats; answers how many ring pictures it used
 fun beat_rings(seconds) {
+    local.i = 0; local.k = 0;
     used = 0;
     count = global.beats;
     for (i = count; i >= 1; i--) {
@@ -650,8 +744,8 @@ fun beat_rings(seconds) {
         for (j = 0; j < rings; j++) {
             if (used >= RINGS) break;
             if (global.stopping) {
-                life = 1.1; if (last) life = 1.3;
-                k = (age - j * 0.18) / life;
+                life = STOP_LIFE; if (last) life = STOP_LAST_LIFE;
+                k = (age - j * 0.1) / life;
                 if (k < 0 || k > 1) continue;
                 from = level_of(i - 1) + j * 16;
                 if (last) from = level_of(i - 1) + 120 + j * 44;
@@ -677,6 +771,7 @@ fun beat_rings(seconds) {
 }
 
 fun idle_ring(seconds, p) {
+    local.k = 0;
     if (global.stopping) {
         # the clock is its own: it never stalls. A shutdown that outlasts it must
         # not leave a still screen, so the wave starts after the last rings
@@ -715,6 +810,7 @@ fun swell_dot(factor) {
 dot_swollen = 0;
 
 fun refresh() {
+    local.i = 0;
     global.frame++;
     seconds = global.frame / RATE;
     p = global.progress;
@@ -725,8 +821,9 @@ fun refresh() {
         global.next_beat++;
     }
 
-    if (global.stopping) assemble(1 - part(p, 0.03, 0.93), seconds);
-    else assemble(p, seconds);
+    t = seconds;
+    if (global.stopping) t = REVEAL_END * (1 - clamp01(seconds / STOP_LOGO_SECONDS));
+    reveal(t, seconds);
 
     if (global.frame - Math.Int(global.frame / RING_EVERY) * RING_EVERY == 0) {
         used = beat_rings(seconds);
@@ -736,9 +833,9 @@ fun refresh() {
     }
 
     if (global.stopping && global.next_beat > global.beats) {
-        took = seconds - global.beat_time[global.beats] - 1.15;
-        if (took > 0 && took < 0.45) {
-            swell_dot(1 + 0.7 * Math.Sin(Math.Pi * took / 0.45));
+        took = seconds - global.beat_time[global.beats] - STOP_SWELL_AFTER;
+        if (took > 0 && took < STOP_SWELL) {
+            swell_dot(1 + 0.7 * Math.Sin(Math.Pi * took / STOP_SWELL));
             global.dot_swollen = 1;
         } else if (global.dot_swollen) {
             swell_dot(1);
@@ -761,6 +858,7 @@ fun say(sprite, text, y) {
 }
 
 fun on_password(prompt, bullets) {
+    local.i = 0;
     stars = "";
     for (i = 0; i < bullets; i++)
         stars += "*";

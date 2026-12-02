@@ -27,7 +27,9 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 OUT = REPO / 'usr/share/plymouth/themes/formitgo'
-PIECES = ('floor', 'sq', 'c1', 'c2', 'l', 'r', 'word', 'stagelab', 'dot')
+PIECES = ('floor', 'sq', 'c1', 'c2', 'l', 'r', 'dot')
+# Cut into one picture per letter, which the script reveals one after another.
+WORDMARKS = (('stagelab', 'sl'), ('word', 'wm'))
 # The stage is 1280x720; the pictures are rendered for a 1920x1080 screen.
 SCALE = 1.5
 DOT = (514.6016260162602, 588.5365853658536, 6.418211382113821)   # x, y, radius
@@ -60,8 +62,11 @@ def render(svg, png, width, height):
         f'--export-width={width}', f'--export-height={height}', '--export-background-opacity=0')
 
 
-def piece(source, name, work):
-    """The piece alone on the whole stage, cut to what it covers: (x, y) on the screen."""
+def piece(source, name, work, keep=True):
+    """The piece alone on the whole stage, cut to what it covers: (x, y) on the screen.
+
+    The picture goes to the theme's folder, unless `keep` is false: then it stays in `work`.
+    """
     open_tag = source[source.index('<svg'):source.index('>', source.index('<svg')) + 1]
     group = re.search(rf'^<g id="{name}">.*</g>$', source, re.M)
     if not group:
@@ -71,8 +76,45 @@ def piece(source, name, work):
     full = work / f'{name}-full.png'
     render(alone, full, round(1280 * SCALE), round(720 * SCALE))
     x, y = run('convert', str(full), '-trim', '-format', '%X %Y', 'info:').split()
-    run('convert', str(full), '-trim', '+repage', '-strip', str(OUT / f'{name}.png'))
+    run('convert', str(full), '-trim', '+repage', '-strip', str((OUT if keep else work) / f'{name}.png'))
     return int(x), int(y)
+
+
+def letter_boxes(png):
+    """(x0, y0, x1, y1) of each letter of a wordmark, left to right.
+
+    A letter is what ImageMagick finds joined; parts that share a column (the dot of
+    an i with its stem) are one letter.
+    """
+    out = run('convert', str(png), '-alpha', 'extract', '-threshold', '0',
+              '-define', 'connected-components:verbose=true', '-connected-components', '8', 'null:')
+    parts = []
+    for line in out.splitlines():
+        found = re.match(r'\s*\d+: (\d+)x(\d+)\+(\d+)\+(\d+) \S+ \d+ \w+\((\d+)', line)
+        if found and int(found.group(5)) > 0:             # the shapes, not the background
+            w, h, x, y = (int(found.group(i)) for i in range(1, 5))
+            parts.append((x, y, x + w, y + h))
+    parts.sort()
+    boxes = []
+    for x0, y0, x1, y1 in parts:
+        if boxes and x0 < boxes[-1][2]:
+            before = boxes[-1]
+            boxes[-1] = (before[0], min(before[1], y0), max(before[2], x1), max(before[3], y1))
+        else:
+            boxes.append((x0, y0, x1, y1))
+    return boxes
+
+
+def letters(source, name, prefix, work):
+    """One picture per letter, in the theme's folder; where each goes: [(x, y)]."""
+    x, y = piece(source, name, work, keep=False)
+    whole = work / f'{name}.png'
+    places = []
+    for k, (x0, y0, x1, y1) in enumerate(letter_boxes(whole)):
+        run('convert', str(whole), '-crop', f'{x1 - x0}x{y1 - y0}+{x0}+{y0}', '+repage', '-strip',
+            str(OUT / f'{prefix}-{k}.png'))
+        places.append((x + x0, y + y0))
+    return places
 
 
 def arc_box(radius, k):
@@ -106,11 +148,16 @@ def level(beats, i):
     return START_RADIUS * (DOT[2] / START_RADIUS) ** ((i / beats) ** 1.25)
 
 
-def constants(places):
+def constants(places, marks):
     lines = []
     for name, (x, y) in places.items():
         lines.append(f'PLACE_{name.upper()}_X = {x};')
         lines.append(f'PLACE_{name.upper()}_Y = {y};')
+    for prefix, found in marks.items():
+        lines.append(f'{prefix.upper()}_COUNT = {len(found)};')
+        for k, (x, y) in enumerate(found):
+            lines.append(f'{prefix}_x[{k}] = {x};')
+            lines.append(f'{prefix}_y[{k}] = {y};')
     lines.append(f'DOT_X = {DOT[0] * SCALE:.2f};')
     lines.append(f'DOT_Y = {DOT[1] * SCALE:.2f};')
     lines.append(f'DOT_R = {DOT[2]:.4f};          # on the stage')
@@ -132,6 +179,24 @@ def constants(places):
     return '\n'.join(lines)
 
 
+def grub_picture(places, marks, work):
+    """What GRUB shows while it waits: the Stagelab logo (the splash's own letters and dot)
+    in the middle of a black 1920x1080 screen, which GRUB stretches to the screen."""
+    whole = work / 'stagelab-whole.png'
+    command = ['convert', '-size', '1920x1080', 'xc:black']
+    for k, (x, y) in enumerate(marks['sl']):
+        command += [str(OUT / f'sl-{k}.png'), '-geometry', f'+{x}+{y}', '-composite']
+    x, y = places['dot']
+    command += [str(OUT / 'dot.png'), '-geometry', f'+{x}+{y}', '-composite', str(whole)]
+    run(*command)
+    trimmed = work / 'stagelab-trimmed.png'
+    run('convert', str(whole), '-trim', '+repage', str(trimmed))
+    width, height = map(int, run('identify', '-format', '%w %h', str(trimmed)).split())
+    run('convert', '-size', '1920x1080', 'xc:black', str(trimmed), '-geometry',
+        f'+{(1920 - width) // 2}+{(1080 - height) // 2}', '-composite', '-depth', '8',
+        '-type', 'TrueColor', str(OUT / 'grub.png'))
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob('*.png'):
@@ -140,11 +205,13 @@ def main():
     with tempfile.TemporaryDirectory(prefix='formitgo-theme-') as folder:
         work = pathlib.Path(folder)
         places = {name: piece(source, name, work) for name in PIECES}
+        marks = {prefix: letters(source, name, prefix, work) for name, prefix in WORDMARKS}
         for s, radius in enumerate(RING_RADII):
             ring(s, radius, work)
+        grub_picture(places, marks, work)
     template = (HERE / 'formitgo.script.in').read_text()
     body = template[template.index('# ---'):]
-    (OUT / 'formitgo.script').write_text(HEADER + body.replace('@CONSTANTS@', constants(places)))
+    (OUT / 'formitgo.script').write_text(HEADER + body.replace('@CONSTANTS@', constants(places, marks)))
     print(f'made {OUT.relative_to(REPO)}')
 
 

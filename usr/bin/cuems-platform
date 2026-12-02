@@ -361,6 +361,8 @@ def rebuild_for(rel):
     return 'update-initramfs'
 
 
+# grub.cfg without the "Loading ..." lines again, after update-grub; cosmetic, never fails apply
+GRUB_QUIET = '/usr/lib/cuems/bin/cuems-grub-quiet'
 REBUILDS = {'update-initramfs': ['update-initramfs', '-u'],
             'update-grub': ['update-grub']}
 
@@ -440,6 +442,8 @@ def apply(system, profiles, dry_run=False):
             raise RebuildFailed(f'{name} failed ({done.returncode}): '
                                 f'{(done.stderr or "").strip()[-500:]}\n'
                                 'The files are written. Run apply again before rebooting.')
+        if name == 'update-grub':
+            system.run([GRUB_QUIET])
         owed.discard(name)
         system.write(PENDING, ''.join(f'{n}\n' for n in sorted(owed)))
     if system.path(PENDING).exists():

@@ -236,6 +236,7 @@ elif command -v grub-mkconfig >/dev/null 2>&1 && [ -d /boot/grub ]; then
     grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || \
         echo "WARNING: grub-mkconfig failed; the CUEMS recovery entry is not in grub.cfg" >&2
 fi
+/usr/lib/cuems/bin/cuems-grub-quiet || true
 
 # Migration: cuems-midiconnector.service moved from cuems-controller.target
 # to cuems-node.target. deb-systemd-helper recreates the symlink at the new

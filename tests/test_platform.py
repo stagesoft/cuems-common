@@ -264,7 +264,7 @@ def test_apply_on_an_n97_writes_the_ports_and_asks_for_a_reboot(box, profiles):
     assert link_path(box, 'ethernet1') == 'pci-0000:01:00.0'
     assert link_path(box, 'wifi0') == 'pci-0000:03:00.0'
     assert result.changed and result.reboot_needed
-    assert box.commands == ['update-initramfs', 'update-grub']
+    assert box.commands == ['update-initramfs', 'update-grub', GRUB_QUIET]
 
 
 def test_apply_a_second_time_changes_nothing_and_runs_nothing(box, profiles):
@@ -418,7 +418,7 @@ def test_a_failed_rebuild_is_remembered_and_run_again(box, profiles):
     box.commands.clear()
     result = apply(box, profiles)
     assert result.changed == [] and result.reboot_needed
-    assert box.commands == ['update-initramfs', 'update-grub']
+    assert box.commands == ['update-initramfs', 'update-grub', GRUB_QUIET]
     assert not box.exists(cp.PENDING)
 
 
@@ -626,3 +626,19 @@ def test_check_prints_a_line_for_an_unreadable_video_memory(box, profiles):
     fp530(box)
     (box.root / 'sys/class/drm/card0/device/mem_info_vram_total').mkdir(parents=True)
     assert ('MANUAL', 'BIOS video memory') in [(s, n) for s, n, _ in results(box, profiles)]
+
+
+GRUB_QUIET = '/usr/lib/cuems/bin/cuems-grub-quiet'
+
+
+def test_the_loading_lines_are_taken_out_again_after_apply_runs_update_grub(box, profiles):
+    n97(box)
+    apply(box, profiles)
+    assert box.commands[-2:] == ['update-grub', GRUB_QUIET]
+
+
+def test_a_failing_cosmetic_helper_does_not_fail_apply(box, profiles):
+    n97(box)
+    box.fail.add(GRUB_QUIET)
+    result = apply(box, profiles)
+    assert result.changed and not box.system().path(cp.PENDING).exists()
