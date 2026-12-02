@@ -1,3 +1,18 @@
+cuems-common (1.3.0-31) bookworm; urgency=medium
+
+  * jack-alsa-bridges no longer sets the CSCTEK dongle's volume (1amfwm7md59).
+    Its alsactl restore ran as cuems and always failed (no access to the
+    asound.state lock), so its fallback forced a fixed level on every start
+    of the bridge: 80% since 1.3.0-30 (linear 95% before), overriding the
+    stored level and /etc/cuems/usb-audio-level.conf (level_percent,
+    enabled=false, skip_cards). The volume is now owned by alsa-restore and
+    cuems-usb-audio-level only, both as root.
+  * UPGRADE NOTE: on a box with the dongle and the default config nothing
+    changes (80%). A box with enabled=false or the dongle in skip_cards and
+    no stored state keeps the dongle's own power-on level (1amfwm7md59).
+
+ -- Ion Reguera <ion@stagelab.coop>  Wed, 02 Dec 2026 19:28:38 +0100
+
 cuems-common (1.3.0-30) bookworm; urgency=medium
 
   * USB audio interfaces get the fleet output level by themselves (1amfwm7md59):
