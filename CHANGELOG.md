@@ -49,6 +49,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 MTC-bias latency compensation completed for the video pipeline; audio stack hardened against Pipewire/Wireplumber interference; OLA DMX infrastructure packaged as first-class CUEMS services; all services migrated to the dedicated `cuems` system user with uniform security hardening.
 
+### Fixed
+
+- **Build:** `dpkg-buildpackage` no longer runs the workspace `Makefile`. Its `clean` step, which a plain build runs first, ran `make clean`, and that removes git worktrees of other repositories. Every `dh_auto_*` step is now empty.
+
 ### Added
 
 - **Project exports are created, served and cleaned** (1amfwm7kana) — `/var/lib/cuems/exports` (`cuems:cuems` 0755) from the tmpfiles rule `/usr/lib/tmpfiles.d/cuems-exports.conf` (`d … 1d`: a zip not touched for one day is removed by the stock `systemd-tmpfiles-clean` timer), served at `/exports` on both vhosts by the apache snippet `/usr/share/cuems/apache2/cuems-exports.conf` (`Alias`, `Options -Indexes`, `AllowOverride None`, `Require all granted`, `*.part` denied), symlinked into `conf-available/` and enabled by the postinst (`a2enconf`, before the sites block, so its existing reload loads it). Neither file is a conffile and nothing new is owned under `/etc`; the prerm undoes the conf on remove and on a downgrade, the postrm removes the folder on purge. Every postinst line is guarded (a failure warns and never fails the configure). Outside `/var/www` on purpose: tmpfiles refuses to create a folder under a parent owned by a non-root user, and the hand-placed `/var/www/.htaccess` would turn a missing zip into `index.html` saved as `.zip`. To be released together with the cuems-editor that writes there (cuems-editor `Depends:`); with the old editor nothing is repaired. On removal the apache conf is disabled and apache reloaded, so `/exports` stops being served.
