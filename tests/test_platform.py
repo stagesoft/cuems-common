@@ -642,3 +642,16 @@ def test_a_failing_cosmetic_helper_does_not_fail_apply(box, profiles):
     box.fail.add(GRUB_QUIET)
     result = apply(box, profiles)
     assert result.changed and not box.system().path(cp.PENDING).exists()
+
+
+@pytest.mark.parametrize('mappings', sorted(PROFILES.glob('*/default_mappings.xml')),
+                         ids=lambda p: p.parent.name)
+def test_every_starting_mapping_declares_dmx_universe_0(mappings):
+    """Without a DMX output the UI saves new DmxCues with the template's
+    placeholder node, and they never fire (1amfwm7mp60, Jaén 2026-12-05)."""
+    import xml.etree.ElementTree as ET
+    ns = {'cms': 'https://stagelab.coop/cuems/'}
+    node, = ET.parse(mappings).getroot().findall('nodes/node', ns)
+    outputs = node.findall('dmx/outputs/output', ns)
+    assert [(o.findtext('id'), o.findtext('name'), o.findtext('mappings/mapped_to'))
+            for o in outputs] == [('0', 'Universe 0', '0')]
