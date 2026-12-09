@@ -38,3 +38,11 @@ def test_debhelper_never_runs_make_here(step):
 def test_the_makefile_is_still_the_one_this_protects_against():
     text = (REPO / 'Makefile').read_text()
     assert re.search(r'^clean:', text, re.M) and 'rm -rf' in text
+
+
+def test_postinst_enables_the_midiconnector():
+    """WantedBy= alone never links it: the postinst has no #DEBHELPER# token
+    and cuems-midi-connector ships no postinst, so a base-image box had MTC
+    wiring off (test3, 2026-12-09)."""
+    postinst = (REPO / 'debian/postinst').read_text()
+    assert re.search(r'^\s*systemctl enable cuems-midiconnector\.service\b', postinst, re.M)

@@ -612,6 +612,15 @@ if command -v systemctl >/dev/null 2>&1; then
     # allow-listed GPU is present (currently only Picasso 1002:15d8). So this
     # changes nothing on any existing host until an operator opts that box in.
     systemctl enable cuems-gpu-pin.service 2>/dev/null || true
+
+    # MTC auto-wiring on every host (the controller pulls cuems-node.target
+    # too). Its WantedBy=cuems-node.target alone never made the .wants link:
+    # this postinst has no #DEBHELPER# token (see above), and the
+    # cuems-midi-connector package ships no postinst of its own. Older boxes
+    # had the link from earlier history; a box installed from the base image
+    # had none, so its players got no MTC from Midi Through (test3,
+    # 2026-12-09). Enabling only adds the link; it starts nothing now.
+    systemctl enable cuems-midiconnector.service 2>/dev/null || true
 fi
 
 # =========================================================================

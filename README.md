@@ -182,7 +182,7 @@ These units are `WantedBy=cuems-controller.target` and run only on the controlle
 |---|---|---|---|
 | `cuems-controller-engine.service` | simple | cuems | Central scheduling and command engine. Requires Avahi for node discovery. Announces itself on `_cuems_nodeconf._tcp` (port 9000) and `_cuems_osc._tcp` (port 9090). |
 | `cuems-editor.service` | simple | cuems | Web editor backend. Requires `cuems-controller-engine` and `apache2`. Creates a `RuntimeDirectory=cuems-editor` for its PID file. Restarts automatically on failure. |
-| `cuems-midiconnector.service` | simple | cuems (group audio) | MIDI I/O bridge. Requires `cuems-controller.target`. Provides MIDI connectivity for MTC and show control. |
+| `cuems-midiconnector.service` | simple | cuems (group audio) | MTC auto-wiring (ALSA seq). `WantedBy=cuems-node.target`, so it runs on every host; the postinst enables it. Provides MIDI connectivity for MTC and show control. |
 
 ### Shared and Third-party Services
 
