@@ -61,8 +61,12 @@ NO_WIFI_MATCH = 'pci-none-no-wifi-card'
 PCI_ADDRESS = re.compile(r'^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$')
 CLASS_ETHERNET, CLASS_WIFI, CLASS_DISPLAY = '0200', '0280', '03'
 
-# Kernel command line words every CUEMS box may carry.
-BASE_CMDLINE_WORDS = ('ro', 'quiet', 'splash')
+# Kernel command line words every CUEMS box may carry. loglevel=3 and
+# vt.global_cursor_default=0 belong to the boot screen: the base image's recipe
+# (cuems-iso recipe/on-box) puts them beside `splash`, and 11_cuems_recovery takes
+# them off again. Only these exact values: another loglevel is still a word no
+# profile declares.
+BASE_CMDLINE_WORDS = ('ro', 'quiet', 'splash', 'loglevel=3', 'vt.global_cursor_default=0')
 BASE_CMDLINE_PREFIXES = ('BOOT_IMAGE=', 'root=', 'initrd=')
 
 OUR_MARK = '# Written by cuems-platform'

@@ -549,6 +549,21 @@ def test_check_fails_on_a_kernel_parameter_no_profile_declares(box, profiles, ex
     assert any(extra in f for f in failures(box, profiles))
 
 
+def test_check_accepts_the_boot_screen_line_the_image_recipe_writes(box, profiles):
+    """The kernel line of a box made from the base image (cuems-iso recipe/on-box)."""
+    healthy_n97(box, profiles)
+    box.write('proc/cmdline', 'BOOT_IMAGE=/boot/vmlinuz-6.1.0-50-amd64 root=UUID=x ro '
+                              'quiet splash loglevel=3 vt.global_cursor_default=0\n')
+    assert failures(box, profiles) == []
+
+
+@pytest.mark.parametrize('extra', ['loglevel=7', 'vt.global_cursor_default=1'])
+def test_check_still_fails_on_other_values_of_the_boot_screen_words(box, profiles, extra):
+    healthy_n97(box, profiles)
+    box.write('proc/cmdline', f'root=UUID=x ro quiet splash {extra}\n')
+    assert any(extra in f for f in failures(box, profiles))
+
+
 def test_check_fails_on_a_modprobe_option_no_profile_declares(box, profiles):
     healthy_n97(box, profiles)
     box.write('etc/modprobe.d/old.conf', '# c\noptions amdgpu dpm=0\nblacklist ftdi_sio\n')
