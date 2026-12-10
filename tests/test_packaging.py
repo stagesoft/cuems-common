@@ -56,3 +56,28 @@ def test_postinst_never_names_the_debhelper_token():
     on nodes and the first-boot units included (1.3.0-32 build, 2026-12-10)."""
     postinst = (REPO / 'debian/postinst').read_text()
     assert '#' + 'DEBHELPER' + '#' not in postinst
+
+
+def control_field(name):
+    """The comma-separated relations of a cuems-common control field, names only."""
+    lines = [line for line in (REPO / 'debian/control').read_text().splitlines()
+             if not line.startswith('#')]
+    value, inside = [], False
+    for line in lines:
+        if line.startswith(name + ':'):
+            inside = True
+            value.append(line.split(':', 1)[1])
+        elif inside and line[:1] in (' ', '\t'):
+            value.append(line)
+        else:
+            inside = False
+    return {rel.strip().split()[0] for rel in ' '.join(value).split(',') if rel.strip()}
+
+
+def test_what_cuems_displays_on_calls_is_recommended_not_required():
+    """curl and jq: an offline dpkg -i upgrade must not fail for them (Recommends),
+    and the image recipe installs them on purpose."""
+    script = (REPO / 'usr/bin/cuems-displays-on').read_text()
+    assert 'for tool in curl jq' in script
+    assert {'curl', 'jq'} <= control_field('Recommends')
+    assert not {'curl', 'jq'} & control_field('Depends')

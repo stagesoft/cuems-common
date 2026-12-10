@@ -44,8 +44,13 @@ Depends: ${misc:Depends},
 # with these (growpart; sgdisk for GPT). Recommends and not Depends: a box in
 # service never needs them, and an upgrade by dpkg on a venue box without
 # internet must not fail for them. The image recipe installs them.
+# cuems-displays-on calls the power-bridge with curl and reads its answer with
+# jq. Recommends for the same reason: without them it logs an ERROR and the
+# displays are not confirmed at boot, but nothing else stops working.
 Recommends: cloud-guest-utils,
-            gdisk
+            gdisk,
+            curl,
+            jq
 # SUGGESTS for the bridge, never Depends or Recommends — deliberately. cuems-cluster-poweroff
 # and cuems-displays-on drive the cuems-power-bridge library through its venv
 # interpreter, but cuems-common must stay installable and fully functional on a
