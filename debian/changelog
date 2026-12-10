@@ -1,3 +1,20 @@
+cuems-common (1.3.0-32) bookworm; urgency=medium
+
+  * The postinst enables cuems-midiconnector.service. The unit ships in this
+    package (WantedBy=cuems-node.target) but nothing enabled it: the postinst
+    has no debhelper token, so dh_installsystemd adds no enable. A box
+    installed from scratch (the new base image) had no MTC auto-wiring;
+    older boxes kept the link from earlier installs.
+  * The starting mappings of the fp530 and n97 platforms declare DMX
+    universe 0 on the node (1amfwm7mp60). Without it a new DmxCue on a box
+    of the new image was saved with the template's placeholder node
+    0367f391 and never fired.
+  * UPGRADE NOTE: a box that already has the midiconnector enabled sees no
+    change. default_mappings.xml is a starting file: boxes already
+    configured keep their own mappings.
+
+ -- Ion Reguera <ion@stagelab.coop>  Thu, 10 Dec 2026 17:33:26 +0100
+
 cuems-common (1.3.0-31) bookworm; urgency=medium
 
   * jack-alsa-bridges no longer sets the CSCTEK dongle's volume (1amfwm7md59).
