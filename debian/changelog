@@ -10,8 +10,17 @@ cuems-common (1.3.0-32) bookworm; urgency=medium
     of the new image was saved with the template's placeholder node
     0367f391 and never fired.
   * UPGRADE NOTE: a box that already has the midiconnector enabled sees no
-    change. default_mappings.xml is a starting file: boxes already
-    configured keep their own mappings.
+    change. On a box where it was not enabled (a box installed from the new
+    base image) the upgrade only enables it: it starts at the next boot, or
+    now with `systemctl start cuems-midiconnector`. A unit disabled on
+    purpose is enabled again: mask it to keep it off.
+  * UPGRADE NOTE: default_mappings.xml is a starting file, copied by the
+    first boot only where the box has none, so boxes already set up keep
+    their own mappings. A box installed from the new base image before this
+    release still has no DMX output: add the node's <dmx> block (as in
+    /usr/share/cuems/platform/<platform>/default_mappings.xml) to
+    /etc/cuems/default_mappings.xml, and re-save the DmxCues created there,
+    which point at the placeholder node.
 
  -- Ion Reguera <ion@stagelab.coop>  Thu, 10 Dec 2026 17:33:26 +0100
 
