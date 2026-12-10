@@ -5,9 +5,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 SPDX-FileContributor: Ion Reguera <ion@stagelab.coop>
 
 Starting /etc/cuems/default_mappings.xml of the fp530 platform: every video
-output of the box and the internal analog output. The first boot installs it,
-with the box's own uuid and mac, only where the box has none. What a room needs
-(names, DMX, other interfaces) is set up afterwards.
+output of the box, the internal analog output and DMX universe 0 (OLA and
+the dmxplayer run on every box). The first boot installs it, with the box's
+own uuid and mac, only where the box has none. What a room needs
+(names, other interfaces, more universes) is set up afterwards.
 -->
 <cms:CuemsProjectMappings xmlns:cms="https://stagelab.coop/cuems/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
     <number_of_nodes>1</number_of_nodes>
@@ -71,6 +72,17 @@ with the box's own uuid and mac, only where the box has none. What a room needs
                     </output>
                 </outputs>
             </video>
+            <dmx>
+                <outputs>
+                    <output>
+                        <id>0</id>
+                        <name>Universe 0</name>
+                        <mappings>
+                            <mapped_to>0</mapped_to>
+                        </mappings>
+                    </output>
+                </outputs>
+            </dmx>
         </node>
     </nodes>
     <new_nodes />
