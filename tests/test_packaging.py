@@ -41,8 +41,18 @@ def test_the_makefile_is_still_the_one_this_protects_against():
 
 
 def test_postinst_enables_the_midiconnector():
-    """WantedBy= alone never links it: the postinst has no #DEBHELPER# token
+    """WantedBy= alone never links it: the postinst has no debhelper token
     and cuems-midi-connector ships no postinst, so a base-image box had MTC
     wiring off (test3, 2026-12-09)."""
     postinst = (REPO / 'debian/postinst').read_text()
     assert re.search(r'^\s*systemctl enable cuems-midiconnector\.service\b', postinst, re.M)
+
+
+def test_postinst_never_names_the_debhelper_token():
+    """dh_installdeb replaces the token wherever it stands, inside a comment
+    too. This postinst starts nothing on purpose (role targets decide); a
+    token here, even in a comment, adds debhelper's block, which enables and
+    (re)starts every unit of the package at configure, the controller engine
+    on nodes and the first-boot units included (1.3.0-32 build, 2026-12-10)."""
+    postinst = (REPO / 'debian/postinst').read_text()
+    assert '#' + 'DEBHELPER' + '#' not in postinst

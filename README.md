@@ -173,6 +173,7 @@ These units are `WantedBy=cuems-node.target` and start on every machine.
 | `cuems-videocomposer.service` | simple | cuems (groups video, render, audio) | Multi-layer video compositor. `ExecStartPre` runs `cuems-extract-video-latency` to write `/run/cuems/videocomposer.env`; the ExecStart line sources `$OUTPUT_LATENCY_FLAG` from that file and `$OPERATOR_FLAGS` from `/etc/cuems/videocomposer-flags.env`. `PrivateDevices=no` is required for DRI/DRM access. |
 | `cuems-gradient-motiond.service` | simple | cuems (group audio) | Fade/gradient motion engine. Connects to the NNG publish-subscribe hub on `tcp://controller.local:9093`. Requires Avahi for mDNS resolution of `controller.local`. |
 | `olad.service` | simple | olad | OLA (Open Lighting Architecture) daemon for DMX output. Runs as the `olad` system user with `dialout` and `plugdev` supplementary groups for USB DMX devices. Config dir: `/etc/ola`. |
+| `cuems-midiconnector.service` | notify | cuems (group audio) | MTC auto-wiring (ALSA seq). `WantedBy=cuems-node.target`, so it runs on every host (the controller too); the postinst enables it, and it starts at the next boot. Provides MIDI connectivity for MTC and show control. |
 
 ### Controller Services
 
@@ -182,7 +183,6 @@ These units are `WantedBy=cuems-controller.target` and run only on the controlle
 |---|---|---|---|
 | `cuems-controller-engine.service` | simple | cuems | Central scheduling and command engine. Requires Avahi for node discovery. Announces itself on `_cuems_nodeconf._tcp` (port 9000) and `_cuems_osc._tcp` (port 9090). |
 | `cuems-editor.service` | simple | cuems | Web editor backend. Requires `cuems-controller-engine` and `apache2`. Creates a `RuntimeDirectory=cuems-editor` for its PID file. Restarts automatically on failure. |
-| `cuems-midiconnector.service` | simple | cuems (group audio) | MTC auto-wiring (ALSA seq). `WantedBy=cuems-node.target`, so it runs on every host; the postinst enables it. Provides MIDI connectivity for MTC and show control. |
 
 ### Shared and Third-party Services
 
