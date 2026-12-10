@@ -615,7 +615,7 @@ if command -v systemctl >/dev/null 2>&1; then
 
     # MTC auto-wiring on every host (the controller pulls cuems-node.target
     # too). Its WantedBy=cuems-node.target alone never made the .wants link:
-    # this postinst has no #DEBHELPER# token (see above), and the
+    # this postinst has no debhelper token (see above), and the
     # cuems-midi-connector package ships no postinst of its own. Older boxes
     # had the link from earlier history; a box installed from the base image
     # had none, so its players got no MTC from Midi Through (test3,
