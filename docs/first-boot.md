@@ -45,7 +45,14 @@ identity.
 5. **Name:** the hostname is the 12 hex digits of that mac. `/etc/hosts` gets
    the `127.0.1.1` line and `127.0.0.1 controller.local`.
 6. Enables `cuems-gradient-motiond`.
-7. **Web certificate** and, with `cuems-power-bridge` installed, its SSH key.
+7. **Web certificate** and, with `cuems-power-bridge` installed, its SSH key and
+   its token: a random `shared_token` in `/etc/cuems/power-bridge.conf`, unless
+   there is one. Without it anybody on the network could start, stop or power
+   off the box. The value is never printed; read it on the box. The fleet's
+   Companion tools and `cuems-displays-on` read it from that file. **The Shelly
+   script does not:** give it the same value at commissioning
+   (`cuems-power-bridge-install-mjs --token`). Upgrades never make a token: a box
+   already in use keeps its own setting.
 8. **TPM identity.** Writes `/var/lib/cuems/tpm.json` for whoever records the
    box to copy: `tpm_ek`, the sha256 of the RSA endorsement key's public key (DER
    SubjectPublicKeyInfo), read from the maker's certificate and from the key the
@@ -101,6 +108,7 @@ This is the contract with whatever makes the image.
 | `/etc/cuems/default_mappings.xml`, `/etc/avahi/services/cuems.service` | absent |
 | `/usr/share/cuems/cuems.service.*` | as packaged (sentinel uuid) |
 | SSH host keys, TLS key and certificate, power-bridge key | absent |
+| `shared_token` in `/etc/cuems/power-bridge.conf` | empty, as packaged |
 | `/etc/machine-id` | empty |
 | `/etc/hostname` | `localhost` |
 | packages | `cloud-guest-utils`, `gdisk`, `isc-dhcp-client` and `openssh-server` installed |

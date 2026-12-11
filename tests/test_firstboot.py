@@ -15,6 +15,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
@@ -292,6 +293,100 @@ def test_no_bridge_key_on_a_box_without_the_bridge(born):
     born.bridge_installed = False
     born.boot()
     assert not born.exists('etc/cuems/power-bridge.key')
+
+
+BRIDGE_CONF = 'etc/cuems/power-bridge.conf'
+BRIDGE_DEFAULTS = '''# shared_token = an example in a comment
+listen_port = 8478
+shared_token =                            # optional X-Auth-Token header
+shelly_url = http://192.0.2.1             # the plug
+'''
+
+
+def bridge_token(text):
+    """What the bridge reads: no comments, the first "=" splits, the last line wins."""
+    found = ''
+    for line in text.splitlines():
+        key, _, value = line.split('#')[0].partition('=')
+        if key.strip() == 'shared_token':
+            found = value.strip()
+    return found
+
+
+def test_the_bridge_gets_a_token_of_its_own_and_nothing_else_changes(born):
+    born.write(BRIDGE_CONF, BRIDGE_DEFAULTS)
+    assert born.boot() == fb.DONE
+    text = born.read(BRIDGE_CONF)
+    token = bridge_token(text)
+    assert re.fullmatch(r'[0-9a-f]{32}', token)
+    before, after = BRIDGE_DEFAULTS.splitlines(), text.splitlines()
+    assert [a for a, b in zip(before, after) if a != b] == [before[2]]
+    assert len(before) == len(after)
+    assert after[2].endswith('# optional X-Auth-Token header')
+
+
+def test_two_boxes_get_two_tokens(tmp_path):
+    made = set()
+    for name in ('one', 'two'):
+        box = BornBox(tmp_path / name)
+        box.write(BRIDGE_CONF, BRIDGE_DEFAULTS)
+        box.boot()
+        made.add(bridge_token(box.read(BRIDGE_CONF)))
+    assert len(made) == 2
+
+
+def test_a_token_that_exists_is_kept(born):
+    mine = BRIDGE_DEFAULTS.replace('shared_token =  ', 'shared_token = mine')
+    born.write(BRIDGE_CONF, mine)
+    born.boot()
+    assert born.read(BRIDGE_CONF) == mine
+
+
+def test_a_boot_after_a_failure_keeps_the_token_it_made(born):
+    born.write(BRIDGE_CONF, BRIDGE_DEFAULTS)
+    born.fail = {'growpart'}
+    assert born.boot() == fb.FAILED
+    made = born.read(BRIDGE_CONF)
+    assert bridge_token(made)
+    born.fail = set()
+    assert born.boot() == fb.DONE
+    assert born.read(BRIDGE_CONF) == made
+
+
+def test_an_existing_bridge_key_does_not_leave_the_bridge_open(born):
+    born.write('etc/cuems/power-bridge.key', 'old\n')
+    born.write(BRIDGE_CONF, BRIDGE_DEFAULTS)
+    born.boot()
+    assert bridge_token(born.read(BRIDGE_CONF))
+
+
+def test_a_missing_bridge_conf_starts_from_the_package_defaults(born):
+    born.write('usr/share/cuems/power-bridge.conf.default', BRIDGE_DEFAULTS)
+    born.boot()
+    text = born.read(BRIDGE_CONF)
+    assert bridge_token(text) and 'listen_port = 8478' in text
+
+
+def test_a_conf_without_the_key_gets_the_line(born):
+    born.write(BRIDGE_CONF, 'listen_port = 8478')
+    born.boot()
+    text = born.read(BRIDGE_CONF)
+    assert bridge_token(text) and text.startswith('listen_port = 8478\n')
+
+
+def test_no_token_on_a_box_without_the_bridge(born):
+    born.bridge_installed = False
+    born.boot()
+    assert not born.exists(BRIDGE_CONF)
+
+
+def test_the_token_is_never_shown(born, capsys):
+    born.write(BRIDGE_CONF, BRIDGE_DEFAULTS)
+    born.boot()
+    token = bridge_token(born.read(BRIDGE_CONF))
+    shown = capsys.readouterr()
+    assert token not in shown.out + shown.err + json.dumps(born.report()) + repr(born.calls)
+    assert token not in born.read('var/lib/cuems/firstboot.state')
 
 
 def test_a_root_that_already_fills_the_disk_is_not_an_error(born):

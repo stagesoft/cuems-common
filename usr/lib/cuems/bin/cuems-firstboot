@@ -23,6 +23,7 @@ import json
 import os
 import pathlib
 import re
+import secrets
 import sys
 import tempfile
 import time
@@ -61,6 +62,10 @@ AVAHI_TEMPLATES = [f'usr/share/cuems/cuems.service.{k}' for k in ('firstrun', 'm
 BORN_TEMPLATE = 'usr/share/cuems/cuems.service.master'
 AVAHI_RECORD = 'etc/avahi/services/cuems.service'
 BRIDGE_KEY = 'etc/cuems/power-bridge.key'
+BRIDGE_CONF = 'etc/cuems/power-bridge.conf'
+BRIDGE_DEFAULTS = 'usr/share/cuems/power-bridge.conf.default'
+# The value ends at a "#": the bridge reads no further.
+BRIDGE_TOKEN = re.compile(r'^([ \t]*shared_token[ \t]*=)([^#\n]*)', re.M)
 
 SENTINEL = '00000000-0000-0000-0000-000000000000'
 MAC_PLACEHOLDER = 'REPLACE-WITH-NODE-MAC'
@@ -324,12 +329,36 @@ def enable_services(system):
     run_checked(system, ['systemctl', 'enable', 'cuems-gradient-motiond.service'])
 
 
+def make_bridge_token(system):
+    """With no token the bridge takes /go, /stop and /poweroff from anybody on
+    the network. One per box: a token in the image would be the same on all."""
+    text = system.read(BRIDGE_CONF)
+    if text is None:
+        text = system.read(BRIDGE_DEFAULTS) or ''
+    lines = list(BRIDGE_TOKEN.finditer(text))
+    # The bridge keeps the last one it reads.
+    if lines and lines[-1].group(2).strip():
+        return
+    token = secrets.token_hex(16)
+    if lines:
+        start, end = lines[-1].span()
+        text = f'{text[:start]}{lines[-1].group(1)} {token}  {text[end:]}'
+    else:
+        if text and not text.endswith('\n'):
+            text += '\n'
+        text += f'shared_token = {token}\n'
+    system.write(BRIDGE_CONF, text)
+    # Never the value: the journal and the report are read by more people.
+    say(f'the power-bridge has a token of its own (shared_token in /{BRIDGE_CONF})')
+
+
 def make_keys(system, hostname):
-    """Certificate and bridge key, each made the way its package makes it."""
+    """Certificate, bridge key and bridge token. What exists is kept."""
     run_checked(system, [MAKE_TLS_CERT])
     bridge = system.run(['dpkg-query', '-W', '-f=${Status}', 'cuems-power-bridge'])
     if bridge.returncode != 0 or 'install ok installed' not in (bridge.stdout or ''):
         return
+    make_bridge_token(system)
     key = system.path(BRIDGE_KEY)
     if key.exists():
         return
