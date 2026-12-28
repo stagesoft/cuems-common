@@ -34,6 +34,24 @@
 # level_percent; whether the UMC204HD firmware stacks them is not measured yet
 # (cuems-fleet docs/behringer-umc204hd.md section 6.1).
 #
+# THE ON-BOARD ANALOG CARD (--analog). A box made from the base image names its
+# internal analog card `Analog` (/etc/udev/rules.d/70-cuems-analog-card.rules,
+# written by the first boot); the second line of the udev rule starts this
+# script with --analog for that card, at every boot. Its minijack output gets
+# the same standard as a USB interface, but ONLY ITS OUTPUT STAGES are touched,
+# by name (ANALOG_OUTPUTS below, any index): an HDA codec also has playback
+# controls that are not outputs. On the ALC897, 'Front Mic', 'Rear Mic' and
+# 'Line' have a playback volume and switch: they pass the inputs through to the
+# outputs, and turning them up would put the microphones on the speakers. On
+# the N97 the same card carries the HDMI outputs, whose 'IEC958' switches are
+# left alone too. Each name left alone is logged.
+# The level stage is 'Master' (the codec's virtual master, in series with every
+# jack): it gets level_percent, and the other output stages (Front, Headphone,
+# Line Out, PCM...) go to 100%, at most 0 dB, so the jack sits where Master
+# says, as alsamixer shows it: 80% = about -5.8 dB, near the UMC204HD's -6 dB.
+# A codec with no 'Master' gets level_percent on each of its output stages.
+# A box keeps its own analog level with skip_cards="Analog".
+#
 # CONFIG: /etc/cuems/usb-audio-level.conf, shell syntax, sourced (as cuems-gpu-pin
 # sources gpu-pin.conf): enabled=true|false, level_percent=<integer 0..100>,
 # skip_cards="<card id> ..." (left alone). Without the file the defaults below
@@ -54,19 +72,30 @@
 #
 # Manual run (root): /usr/lib/cuems/bin/cuems-usb-audio-level <card id>
 #   (card ids: the names in brackets in /proc/asound/cards, e.g. U192k, HID)
+#   On-board: /usr/lib/cuems/bin/cuems-usb-audio-level --analog Analog
 
 set -u
 export LC_ALL=C
 
+# The three paths can be moved for the tests (tests/test_usb_audio_level.py).
 CONF="${CUEMS_USB_AUDIO_LEVEL_CONF:-/etc/cuems/usb-audio-level.conf}"
-LOCK=/run/cuems-usb-audio-level.lock
+LOCK="${CUEMS_USB_AUDIO_LEVEL_LOCK:-/run/cuems-usb-audio-level.lock}"
+CARDS="${CUEMS_ASOUND_CARDS:-/proc/asound/cards}"
+
+# The output stages of an on-board (HDA) codec, by simple control name. Every
+# other control of the card is left as it is (header: THE ON-BOARD ANALOG CARD).
+ANALOG_OUTPUTS=(Master PCM Front Headphone Speaker 'Line Out' Surround Center LFE Side)
+ANALOG_LEVEL_STAGE=Master
 
 log() { echo "$*"; }
 
+MODE=usb
+if [ "${1:-}" = --analog ]; then MODE=analog; shift; fi
 CARD="${1:-}"
 case "$CARD" in
-    ''|*[!A-Za-z0-9_]*) log "usage: $0 <ALSA card id>, got '$CARD'"; exit 1 ;;
+    ''|*[!A-Za-z0-9_]*) log "usage: $0 [--analog] <ALSA card id>, got '$CARD'"; exit 1 ;;
 esac
+[ "$#" -eq 1 ] || { log "usage: $0 [--analog] <ALSA card id>, got $# arguments"; exit 1; }
 
 read_conf() {
     enabled=true
@@ -96,7 +125,7 @@ gate() {
     done
 }
 
-card_present() { grep -Eq "\[$CARD +\]" /proc/asound/cards; }
+card_present() { grep -Eq "\[$CARD +\]" "$CARDS"; }
 
 # One simple control per line, in amixer's own form: 'Name',index. $1 is the
 # capability: pvolume (playback volume) or pswitch (playback switch).
@@ -118,11 +147,49 @@ snapshot() {
     done
 }
 
-set_all() {  # sets every control, logs each; returns 1 if one failed
-    local c ok=0
+# The name of a control as pcontrols prints it: 'Line Out',0 -> Line Out.
+ctl_name() { local n="${1%,*}"; n="${n#\'}"; printf '%s' "${n%\'}"; }
+
+is_analog_output() {
+    local n o
+    n=$(ctl_name "$1")
+    for o in "${ANALOG_OUTPUTS[@]}"; do [ "$n" = "$o" ] && return 0; done
+    return 1
+}
+
+# --analog: keep only the output stages in ctls and sws; the names left alone
+# go to $left, each once.
+keep_analog_outputs() {
+    local c kept_c=() kept_s=()
+    left=""
     for c in "${ctls[@]}"; do
-        if amixer -M -c "$CARD" sset "$c" "${level_percent}%" >/dev/null 2>&1; then
-            log "$c = ${level_percent}% ($(amixer -c "$CARD" sget "$c" 2>/dev/null \
+        if is_analog_output "$c"; then kept_c+=("$c"); else left="$left $c"; fi
+    done
+    for c in "${sws[@]}"; do
+        if is_analog_output "$c"; then kept_s+=("$c")
+        else case " $left " in *" $c "*) ;; *) left="$left $c" ;; esac
+        fi
+    done
+    ctls=("${kept_c[@]}")
+    sws=("${kept_s[@]}")
+}
+
+# The percent (alsamixer's scale) a playback volume control is set to. With
+# --analog and a level stage on the card, only that stage gets level_percent.
+target_of() {
+    if [ "$MODE" = analog ] && [ -n "$level_stage" ] && [ "$(ctl_name "$1")" != "$level_stage" ]; then
+        echo 100
+    else
+        echo "$level_percent"
+    fi
+}
+
+set_all() {  # sets every control, logs each; returns 1 if one failed
+    local c t ok=0
+    for c in "${ctls[@]}"; do
+        t=$(target_of "$c")
+        if amixer -M -c "$CARD" sset "$c" "${t}%" >/dev/null 2>&1; then
+            log "$c = ${t}% ($(amixer -c "$CARD" sget "$c" 2>/dev/null \
                 | grep -o 'Playback [0-9]* \[[0-9]*%\] \[[^]]*dB\]' | head -1))"
         else
             log "$c: FAILED to set"
@@ -146,10 +213,14 @@ flock 9
 
 read_conf
 gate
-log "USB card $CARD appeared: playback volume to ${level_percent}% (alsamixer scale), playback unmuted"
+if [ "$MODE" = analog ]; then
+    log "on-board analog card $CARD: output stages to the standard (${level_percent}% on alsamixer's scale), outputs unmuted; inputs and capture left as they are"
+else
+    log "USB card $CARD appeared: playback volume to ${level_percent}% (alsamixer scale), playback unmuted"
+fi
 
 for _ in $(seq 1 40); do card_present && break; sleep 0.5; done
-card_present || { log "card $CARD not in /proc/asound/cards: nothing set"; exit 1; }
+card_present || { log "card $CARD not in $CARDS: nothing set"; exit 1; }
 
 # The card's own alsactl restore (90-alsa-restore.rules) runs from the same burst
 # of udev events: let the queue drain, then wait for any alsactl still running.
@@ -170,6 +241,23 @@ if [ "$((${#ctls[@]} + ${#sws[@]}))" -eq 0 ]; then
     log "$CARD has no playback volume control or switch (level set on the device itself): nothing to set"
     exit 0
 fi
+level_stage=""
+if [ "$MODE" = analog ]; then
+    keep_analog_outputs
+    [ -n "$left" ] && log "left as they are (not an output stage):$left"
+    if [ "$((${#ctls[@]} + ${#sws[@]}))" -eq 0 ]; then
+        log "$CARD has no output stage this script knows (${ANALOG_OUTPUTS[*]}): nothing to set"
+        exit 0
+    fi
+    for c in "${ctls[@]}"; do
+        [ "$(ctl_name "$c")" = "$ANALOG_LEVEL_STAGE" ] && level_stage=$ANALOG_LEVEL_STAGE
+    done
+    if [ -n "$level_stage" ]; then
+        log "level stage: $level_stage at ${level_percent}%, the other output stages at 100%"
+    else
+        log "no $ANALOG_LEVEL_STAGE control: every output stage at ${level_percent}%"
+    fi
+fi
 
 rc=0
 set_all || rc=1
@@ -187,7 +275,7 @@ now=$(snapshot)
 if [ "$now" = "$want" ]; then
     log "after startup: unchanged ($now)"
 else
-    log "after startup: found $now, setting ${level_percent}% and unmuting again"
+    log "after startup: found $now, setting the standard and unmuting again"
     if set_all && alsactl store "$CARD"; then
         log "set again and stored"
     else

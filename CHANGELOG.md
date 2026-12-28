@@ -25,6 +25,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Upgrade:** installing sets nothing; the level changes at the next boot or re-plug (a UMC204HD at 0 dB becomes 6 dB quieter, the CSCTEK dongle 2.3 dB quieter). A USB mixer used as interface (MR18, XR18) was never read: check `amixer -c <id> scontents` first and use `skip_cards` if needed. The site copies on granadella (remove) and lleida-diposit (keep, it also starts JACK) are named in `debian/changelog`.
 - Plan: `cuems-RELATIONS/Plans/2026-12-01-umc204hd-output-level-at-install.md`.
 
+### On-board analog output at the standard level (not released, no version yet; 1amfwm7qdhr)
+
+- **The on-board analog card of a box made from the base image** (ALSA id `Analog`, set by the first boot's `70-cuems-analog-card.rules`) now gets the fleet standard at every boot: a second line in `90-cuems-usb-audio-level.rules` runs `cuems-usb-audio-level --analog Analog`. Only its output stages are touched, by name: `Master` at `level_percent` (80% on alsamixer's scale, about −5.8 dB), the other output stages (`Front`, `Headphone`, `Line Out`, `Speaker`, `Surround`, `Center`, `LFE`, `Side`, `PCM`) at 100% (0 dB), all unmuted. Never touched: the inputs' pass-through to the outputs (`Front Mic`, `Rear Mic`, `Line` on the ALC897: setting them like a USB card would put the microphones on the speakers), the HDMI switches (`IEC958`, on the N97 the same card carries HDMI), capture and boosts. Each name left alone is logged.
+- Same conffile and level as the USB cards; `skip_cards="Analog"` keeps a box's own minijack level. The conffile itself is not changed (its text still speaks of USB cards only), so an upgrade asks no conffile question on a box that edited it.
+- Boxes not made from the base image (no card named `Analog`) are not matched. A hand-built kit with fleet's `contrib/fp530-alsa-card-ids.rules` names its card `Analog` and is matched.
+- **Upgrade:** installing sets nothing; at the next boot an image box's minijack output changes (test3, FP530: `Master` from −20.25 dB to about −5.8 dB, so about 14 dB louder).
+- Tests: `tests/test_usb_audio_level.py` (fake `amixer` with the real FP530 and N97 control lists).
+- Plan: `cuems-RELATIONS/Plans/2026-12-28-analog-output-level-80.md`.
+
 ### Base image work (not released, no version yet)
 
 - **Build:** `dpkg-buildpackage` no longer runs the workspace `Makefile`. Its `clean` step ran `make clean`, which removes git worktrees of other repositories.
