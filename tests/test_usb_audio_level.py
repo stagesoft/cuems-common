@@ -92,8 +92,9 @@ def show(c):
     sw = (' [on]' if c['on'] else ' [off]') if 'pswitch' in caps else ''
     if 'pvolume' in caps:
         pct = round(100 * c['value'] / c['max'])
+        db = c.get('max_db', 0.0) - 0.75 * (c['max'] - c['value'])
         out.append(f"  Limits: Playback 0 - {c['max']}")
-        out.append(f"  Front Left: Playback {c['value']} [{pct}%] [-1.00dB]{sw}")
+        out.append(f"  Front Left: Playback {c['value']} [{pct}%] [{db:.2f}dB]{sw}")
     elif 'pswitch' in caps:
         out.append(f"  Mono: Playback{sw}")
     return '\n'.join(out)
@@ -111,11 +112,28 @@ if args[0] == 'sset':
         log.write(json.dumps([c['name']] + args[2:] + (['-M'] if mapped else [])) + '\n')
     if args[2:] == ['playback', 'unmute']:
         c['on'] = True
+    elif args[2].endswith('dB'):
+        steps = round((c.get('max_db', 0.0) - float(args[2][:-2])) / 0.75)
+        c['value'] = max(0, min(c['max'], c['max'] - steps))
     else:
         c['value'] = round(c['max'] * int(args[2].rstrip('%')) / 100)
     json.dump(state, open(state_path, 'w'))
     sys.exit(0)
 sys.exit(2)
+'''
+
+
+# The fake systemctl (is-system-running --wait, the wait before the check after
+# startup) replays FAKE_LATE_RESTORE over the state once, as a late alsa-restore.
+FAKE_SYSTEMCTL = r'''#!/usr/bin/env python3
+import json, os
+late = os.environ.get('FAKE_LATE_RESTORE')
+if late:
+    path = os.environ['FAKE_AMIXER_STATE']
+    state = json.load(open(path))
+    for c in state:
+        c.update(json.loads(late).get(c['name'], {}))
+    json.dump(state, open(path, 'w'))
 '''
 
 
@@ -127,7 +145,7 @@ def make_fakes(tmp):
         'alsactl': '#!/bin/sh\necho "alsactl $*" >> "$FAKE_ALSACTL_LOG"\n',
         'udevadm': '#!/bin/sh\nexit 0\n',
         'pgrep': '#!/bin/sh\nexit 1\n',
-        'systemctl': '#!/bin/sh\nexit 0\n',
+        'systemctl': FAKE_SYSTEMCTL,
         'sleep': '#!/bin/sh\nexit 0\n',
     }
     for name, text in scripts.items():
@@ -137,10 +155,11 @@ def make_fakes(tmp):
     return bin_dir
 
 
-def run(tmp, card, controls, args=(), conf=None, card_listed=True):
+def run(tmp, card, controls, args=(), conf=None, card_listed=True, late_restore=None, max_db=None):
     bin_dir = make_fakes(tmp)
     state = tmp / 'state.json'
-    state.write_text(json.dumps([dict(name=n, caps=c, max=m, value=v, on=o)
+    state.write_text(json.dumps([dict(name=n, caps=c, max=m, value=v, on=o,
+                                      max_db=(max_db or {}).get(n, 0.0))
                                  for n, c, m, v, o in controls]))
     cards = tmp / 'cards'
     cards.write_text(f' 0 [HDMI           ]: HDA-Intel - HD-Audio Generic\n'
@@ -153,7 +172,8 @@ def run(tmp, card, controls, args=(), conf=None, card_listed=True):
                FAKE_ALSACTL_LOG=str(tmp / 'alsactl.log'),
                CUEMS_USB_AUDIO_LEVEL_CONF=str(conf_path),
                CUEMS_USB_AUDIO_LEVEL_LOCK=str(tmp / 'lock'),
-               CUEMS_ASOUND_CARDS=str(cards))
+               CUEMS_ASOUND_CARDS=str(cards),
+               FAKE_LATE_RESTORE=json.dumps(late_restore) if late_restore else '')
     proc = subprocess.run(['bash', str(SCRIPT), *args, card], env=env,
                           capture_output=True, text=True, timeout=60)
     log = tmp / 'sset.log'
@@ -185,8 +205,8 @@ def test_analog_never_touches_inputs_hdmi_or_capture(tmp_path, controls):
              if re.match(r"'(Front Mic|Rear Mic|Line|IEC958|Capture|.* Boost)',", n)}
     assert never and not touched(ssets) & never
     for name in never:
-        assert final[name] == dict(zip(('name', 'caps', 'max', 'value', 'on'),
-                                       next(c for c in controls if c[0] == name)))
+        assert {k: final[name][k] for k in ('name', 'caps', 'max', 'value', 'on')} == dict(
+            zip(('name', 'caps', 'max', 'value', 'on'), next(c for c in controls if c[0] == name)))
     assert "left as they are (not an output stage):" in proc.stdout
     assert "'Front Mic',0" in proc.stdout and "'Rear Mic',0" in proc.stdout
 
@@ -236,6 +256,33 @@ def test_without_analog_every_playback_control_of_the_card_is_set(tmp_path):
     why the on-board card needs --analog."""
     _, ssets, _ = run(tmp_path, 'Analog', FP530)
     assert {"'Front Mic',0", "'Line',0", "'Rear Mic',0"} <= touched(ssets)
+
+
+def test_analog_caps_a_stage_whose_100_percent_is_above_0db(tmp_path):
+    proc, ssets, final = run(tmp_path, 'Analog', FP530, args=['--analog'],
+                             max_db={"'Front',0": 6.0})
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert ["'Front',0", '100%', '-M'] in ssets and ["'Front',0", '0dB'] in ssets
+    assert final["'Front',0"]['value'] == 87 - 8  # 6 dB = 8 steps of 0.75 dB below the top
+    assert "capped at 0 dB" in proc.stdout
+    # stages whose top is 0 dB get no 0dB write; Master is never capped
+    assert ["'Headphone',0", '0dB'] not in ssets and ["'Master',0", '0dB'] not in ssets
+
+
+def test_analog_sets_again_after_a_late_restore_and_still_skips_the_inputs(tmp_path):
+    late = {"'Master',0": {'value': 30}, "'Front',0": {'on': False},
+            "'Front Mic',0": {'value': 20, 'on': True}}
+    proc, ssets, final = run(tmp_path, 'Analog', FP530, args=['--analog'], late_restore=late)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert 'after startup: found' in proc.stdout and 'set again and stored' in proc.stdout
+    assert ssets.count(["'Master',0", '80%', '-M']) == 2
+    assert ssets.count(["'Front',0", '100%', '-M']) == 2
+    assert ssets.count(["'Front',0", 'playback', 'unmute']) == 2
+    assert "'Front Mic',0" not in touched(ssets)
+    assert final["'Master',0"]['value'] == round(87 * 0.8) and final["'Front',0"]['on']
+    # the input the late restore changed is left as it found it
+    assert final["'Front Mic',0"]['value'] == 20 and final["'Front Mic',0"]['on']
+    assert (tmp_path / 'alsactl.log').read_text().split('\n').count('alsactl store Analog') == 2
 
 
 @pytest.mark.parametrize('argv', [['--analog'], ['--analog', 'Analog', 'extra'], ['bad-id']])

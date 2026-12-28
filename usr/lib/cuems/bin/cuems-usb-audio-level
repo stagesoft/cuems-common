@@ -47,8 +47,10 @@
 # left alone too. Each name left alone is logged.
 # The level stage is 'Master' (the codec's virtual master, in series with every
 # jack): it gets level_percent, and the other output stages (Front, Headphone,
-# Line Out, PCM...) go to 100%, at most 0 dB, so the jack sits where Master
-# says, as alsamixer shows it: 80% = about -5.8 dB, near the UMC204HD's -6 dB.
+# Line Out, PCM...) go to 100%, capped at 0 dB (a stage whose 100% is above
+# 0 dB is set to 0dB instead, so no stage adds gain), and the jack sits where
+# Master says, as alsamixer shows it: on the ALC897 (0..87, 0.75 dB steps) 80%
+# is raw 80 = -5.25 dB, near the UMC204HD's -6 dB.
 # A codec with no 'Master' gets level_percent on each of its output stages.
 # A box keeps its own analog level with skip_cards="Analog".
 #
@@ -184,11 +186,29 @@ target_of() {
     fi
 }
 
+# --analog: an output stage set to 100% must not add gain. amixer prints a
+# positive dB value without a sign (e.g. [6.00dB]); one above 0 is set to 0dB.
+cap_at_0db() {
+    local db
+    db=$(amixer -c "$CARD" sget "$1" 2>/dev/null \
+        | grep -m1 -oE 'Playback [0-9]+ \[[0-9]+%\] \[-?[0-9.]+dB\]' | grep -oE '\-?[0-9.]+dB' | tr -d dB)
+    case "$db" in
+        ''|-*|0|0.0|0.00) return 0 ;;
+    esac
+    if amixer -c "$CARD" sset "$1" 0dB >/dev/null 2>&1; then
+        log "$1: 100% is +${db} dB, capped at 0 dB"
+    else
+        log "$1: 100% is +${db} dB, FAILED to cap at 0 dB"
+        return 1
+    fi
+}
+
 set_all() {  # sets every control, logs each; returns 1 if one failed
     local c t ok=0
     for c in "${ctls[@]}"; do
         t=$(target_of "$c")
         if amixer -M -c "$CARD" sset "$c" "${t}%" >/dev/null 2>&1; then
+            [ "$MODE" = analog ] && [ "$t" = 100 ] && { cap_at_0db "$c" || ok=1; }
             log "$c = ${t}% ($(amixer -c "$CARD" sget "$c" 2>/dev/null \
                 | grep -o 'Playback [0-9]* \[[0-9]*%\] \[[^]]*dB\]' | head -1))"
         else
@@ -253,7 +273,7 @@ if [ "$MODE" = analog ]; then
         [ "$(ctl_name "$c")" = "$ANALOG_LEVEL_STAGE" ] && level_stage=$ANALOG_LEVEL_STAGE
     done
     if [ -n "$level_stage" ]; then
-        log "level stage: $level_stage at ${level_percent}%, the other output stages at 100%"
+        log "level stage: $level_stage at ${level_percent}%, the other output stages at 100% (at most 0 dB)"
     else
         log "no $ANALOG_LEVEL_STAGE control: every output stage at ${level_percent}%"
     fi
