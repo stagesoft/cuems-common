@@ -52,7 +52,10 @@ rebooting. With no analog card to be found it warns and applies the rest.
   the cables have to follow. It warns when a name in use would move. The old
   `.link` files are kept as `*.link.cuems-before-apply`.
 - **Mixer levels.** ALSA saves them under the card id. When the analog card is
-  renamed they are not restored: check the levels after the reboot.
+  renamed they are not restored. Since the analog-level change (CHANGELOG,
+  unreleased) its output stages are set to the standard of
+  `/etc/cuems/usb-audio-level.conf` at every boot once it is named `Analog`;
+  its inputs and capture are not, so check those after the reboot.
 
 Run `cuems-platform apply --dry-run` first and read its warnings.
 
