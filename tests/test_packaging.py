@@ -81,3 +81,13 @@ def test_what_cuems_displays_on_calls_is_recommended_not_required():
     assert 'for tool in curl jq' in script
     assert {'curl', 'jq'} <= control_field('Recommends')
     assert not {'curl', 'jq'} & control_field('Depends')
+
+
+@pytest.mark.parametrize('unit', ('jackd-cuems', 'jack-alsa-bridges', 'cuems-node-engine'))
+def test_units_with_jack_threads_may_run_them_in_real_time(unit):
+    """A child inherits the unit's limits: cuems-node-engine starts the audio
+    players and the mixer, and without the limit JACK falls back to ordinary
+    scheduling with one journal line and no error (1amfwm7u97r)."""
+    text = (REPO / f'etc/systemd/system/{unit}.service').read_text()
+    service = re.search(r'^\[Service\]$(.*?)(?=^\[|\Z)', text, re.M | re.S).group(1)
+    assert re.findall(r'^LimitRTPRIO=(.*)$', service, re.M) == ['95']
