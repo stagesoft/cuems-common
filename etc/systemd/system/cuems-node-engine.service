@@ -33,6 +33,12 @@ StandardOutput=journal
 StandardError=journal
 TimeoutStopSec=10
 TimeoutStartSec=60
+# The audio players and the mixer (jack-volume) are children of this unit and
+# inherit its limits. Without this their JACK threads run as ordinary programs
+# and wait for the CPU: 29 % of a 512-frame period at worst, 2.5 % with it
+# (1amfwm7u97r). Same value as jackd-cuems and jack-alsa-bridges. It only
+# allows the priority: the engine and the players' other threads stay ordinary.
+LimitRTPRIO=95
 # Kill players a previous engine left behind. The pattern is anchored on
 # argv[0] with an exact binary basename followed by a space (every spawn has
 # arguments), so a `tail -f .../jack-volume.log` or a grep is not killed
